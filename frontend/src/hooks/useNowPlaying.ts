@@ -23,11 +23,11 @@ export function useNowPlaying(mode: ListeningMode) {
     useEffect(() => {
         const controller = new AbortController();
         let refreshTimer: number | undefined;
-        let confirmCommand = refreshRequest.keepPlayback;
+        let confirmationReads = refreshRequest.keepPlayback ? 3 : 0;
 
         async function loadPlayback() {
-            let refreshDelay = confirmCommand ? commandRefreshMs : spotifyRefreshMs;
-            confirmCommand = false;
+            let refreshDelay = confirmationReads > 0 ? commandRefreshMs : spotifyRefreshMs;
+            confirmationReads -= 1;
 
             try {
                 const playback = await fetchNowPlaying(mode, controller.signal);

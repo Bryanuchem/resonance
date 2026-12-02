@@ -41,7 +41,11 @@ export function ListeningRoomPage() {
     const connected = spotify.connection?.connected === true;
     const mode = connected ? selectedMode : "demo";
     const nowPlaying = useNowPlaying(mode);
-    const controls = usePlaybackControls(() => nowPlaying.refresh(true));
+    const controls = usePlaybackControls(
+        nowPlaying.playback,
+        nowPlaying.observedAt,
+        () => nowPlaying.refresh(true),
+    );
     const canControl = spotify.connection?.can_control === true;
     const controlsDisabled =
         controls.busy ||
@@ -54,7 +58,7 @@ export function ListeningRoomPage() {
             progress_ms: demoPosition ?? nowPlaying.playback.progress_ms,
             volume_percent: demoVolume ?? nowPlaying.playback.volume_percent,
         }
-        : nowPlaying.playback;
+        : controls.playback;
 
     useEffect(() => {
         if (connected) {
@@ -113,7 +117,7 @@ export function ListeningRoomPage() {
                 <PlaybackDeck
                     key={mode}
                     playback={playback}
-                    observedAt={nowPlaying.observedAt}
+                    observedAt={controls.observedAt}
                     disabled={mode === "spotify" && (controlsDisabled || !canControl)}
                     onSeek={mode === "demo"
                         ? setDemoPosition
@@ -124,7 +128,7 @@ export function ListeningRoomPage() {
                 >
                     {mode === "spotify" && canControl && (
                         <PlaybackControls
-                            playing={nowPlaying.playback?.status === "playing"}
+                            playing={playback?.status === "playing"}
                             disabled={controlsDisabled}
                             onCommand={controls.run}
                         />
