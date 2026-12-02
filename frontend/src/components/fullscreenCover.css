@@ -107,13 +107,14 @@ body:has(.cover-dialog[open]) {
     position: absolute;
     z-index: 3;
     inset: 0 0 auto;
+    display: grid;
+    justify-items: center;
+    align-items: start;
     height: clamp(3.5rem, 12dvh, 7rem);
+    padding-top: 0.75rem;
 }
 
 .cover-close {
-    position: absolute;
-    z-index: 2;
-    inset: clamp(1rem, 3vw, 2rem) clamp(1rem, 3vw, 2rem) auto auto;
     display: grid;
     place-items: center;
     width: 2.55rem;
@@ -131,11 +132,19 @@ body:has(.cover-dialog[open]) {
 @media (hover: hover) and (pointer: fine) {
     .cover-close {
         opacity: 0;
+        transform: translateY(-3.5rem);
     }
 
     .cover-top:hover .cover-close,
     .cover-close:focus-visible {
         opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .cover-close {
+        transition: transform 200ms ease, opacity 160ms ease;
     }
 }
 
