@@ -4,7 +4,7 @@ import type { ListeningMode } from "../api/listeningRoom";
 import { spotifyControlsUrl, spotifyLoginUrl } from "../api/spotify";
 import { NowPlayingCard } from "../components/NowPlayingCard";
 import { PlaybackControls } from "../components/PlaybackControls";
-import { PlaybackSliders } from "../components/PlaybackSliders";
+import { PlaybackDeck } from "../components/PlaybackDeck";
 import { useNowPlaying } from "../hooks/useNowPlaying";
 import { usePlaybackControls } from "../hooks/usePlaybackControls";
 import { useSpotifyConnection } from "../hooks/useSpotifyConnection";
@@ -110,29 +110,28 @@ export function ListeningRoomPage() {
                 loading={nowPlaying.loading}
                 onRefresh={nowPlaying.refresh}
             >
-                {playback && (
-                    <PlaybackSliders
-                        key={mode}
-                        playback={playback}
-                        observedAt={nowPlaying.observedAt}
-                        disabled={mode === "spotify" && (controlsDisabled || !canControl)}
-                        onSeek={mode === "demo"
-                            ? setDemoPosition
-                            : (positionMs) => void controls.run({ type: "seek", positionMs })}
-                        onVolume={mode === "demo"
-                            ? setDemoVolume
-                            : (percent) => void controls.run({ type: "volume", percent })}
-                    />
-                )}
+                <PlaybackDeck
+                    key={mode}
+                    playback={playback}
+                    observedAt={nowPlaying.observedAt}
+                    disabled={mode === "spotify" && (controlsDisabled || !canControl)}
+                    onSeek={mode === "demo"
+                        ? setDemoPosition
+                        : (positionMs) => void controls.run({ type: "seek", positionMs })}
+                    onVolume={mode === "demo"
+                        ? setDemoVolume
+                        : (percent) => void controls.run({ type: "volume", percent })}
+                >
+                    {mode === "spotify" && canControl && (
+                        <PlaybackControls
+                            playing={nowPlaying.playback?.status === "playing"}
+                            disabled={controlsDisabled}
+                            onCommand={controls.run}
+                        />
+                    )}
+                </PlaybackDeck>
                 {mode === "spotify" && (
                     <>
-                        {canControl && (
-                            <PlaybackControls
-                                playing={nowPlaying.playback?.status === "playing"}
-                                disabled={controlsDisabled}
-                                onCommand={controls.run}
-                            />
-                        )}
                         {(!canControl || !spotify.connection?.can_read_playback) && (
                             <p className="room-notice">
                                 <a href={spotifyControlsUrl}>

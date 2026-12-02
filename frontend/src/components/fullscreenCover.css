@@ -1,0 +1,67 @@
+.cover-dialog {
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background: #151218;
+}
+
+body:has(.cover-dialog[open]) {
+    overflow: hidden;
+}
+
+.cover-stage {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: radial-gradient(ellipse at 50% 37%, #39313c 0%, #242028 48%, #151218 100%);
+}
+
+.cover-stage .artwork {
+    width: min(76vw, 62dvh, 46rem);
+    border: 1px solid #f6eaf41c;
+    border-radius: 0.7rem;
+    box-shadow: 0 1.7rem 4rem #100c1666, 0 0.35rem 0.9rem #0b090f40;
+}
+
+.cover-close {
+    position: absolute;
+    z-index: 2;
+    inset: clamp(1rem, 3vw, 2rem) clamp(1rem, 3vw, 2rem) auto auto;
+    display: grid;
+    place-items: center;
+    width: 2.55rem;
+    height: 2.55rem;
+    padding: 0;
+    border: 1px solid #e1cdd147;
+    border-radius: 50%;
+    color: #f6f2ed;
+    background: #1d1723a8;
+    font-size: 1.4rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .cover-close {
+        opacity: 0;
+    }
+
+    .cover-close:hover,
+    .cover-close:focus-visible {
+        opacity: 1;
+    }
+}
+
+@media (max-width: 38rem) {
+    .cover-stage .artwork {
+        width: min(88vw, 65dvh);
+    }
+}

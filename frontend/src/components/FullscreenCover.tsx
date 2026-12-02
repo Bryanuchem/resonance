@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 
 import { AlbumArtwork } from "./AlbumArtwork";
+import { PlayerIcon } from "./PlayerIcon";
+
+import "./fullscreenCover.css";
 
 interface FullscreenCoverProps {
     title: string;
@@ -55,8 +58,15 @@ export function FullscreenCover({ title, url, demo }: FullscreenCoverProps) {
 
     return (
         <>
-            <button className="text-button" type="button" ref={trigger} onClick={showCover}>
-                Fullscreen cover
+            <button
+                className="cover-trigger"
+                type="button"
+                ref={trigger}
+                title="Fullscreen cover"
+                aria-label="Fullscreen cover"
+                onClick={showCover}
+            >
+                <PlayerIcon name="fullscreen" />
             </button>
             <dialog
                 className="cover-dialog"
@@ -75,7 +85,7 @@ export function FullscreenCover({ title, url, demo }: FullscreenCoverProps) {
                         aria-label="Close fullscreen cover"
                         onClick={hideCover}
                     >
-                        ×
+                        <span aria-hidden="true">×</span>
                     </button>
                 </div>
             </dialog>
