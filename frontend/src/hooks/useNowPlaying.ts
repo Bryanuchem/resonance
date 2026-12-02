@@ -7,6 +7,7 @@ import {
 } from "../api/listeningRoom";
 
 const spotifyRefreshMs = 10_000;
+const commandRefreshMs = 1_000;
 
 interface PlaybackRequest {
     mode: ListeningMode;
@@ -17,14 +18,16 @@ interface PlaybackRequest {
 
 export function useNowPlaying(mode: ListeningMode) {
     const [request, setRequest] = useState<PlaybackRequest | null>(null);
-    const [attempt, setAttempt] = useState(0);
+    const [refreshRequest, setRefreshRequest] = useState({ keepPlayback: false });
 
     useEffect(() => {
         const controller = new AbortController();
         let refreshTimer: number | undefined;
+        let confirmCommand = refreshRequest.keepPlayback;
 
         async function loadPlayback() {
-            let refreshDelay = spotifyRefreshMs;
+            let refreshDelay = confirmCommand ? commandRefreshMs : spotifyRefreshMs;
+            confirmCommand = false;
 
             try {
                 const playback = await fetchNowPlaying(mode, controller.signal);
@@ -59,7 +62,7 @@ export function useNowPlaying(mode: ListeningMode) {
             controller.abort();
             window.clearTimeout(refreshTimer);
         };
-    }, [mode, attempt]);
+    }, [mode, refreshRequest]);
 
     const current = request?.mode === mode ? request : null;
 
@@ -68,7 +71,7 @@ export function useNowPlaying(mode: ListeningMode) {
             setRequest(null);
         }
 
-        setAttempt((previous) => previous + 1);
+        setRefreshRequest({ keepPlayback });
     }
 
     return {

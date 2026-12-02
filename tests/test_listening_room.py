@@ -169,14 +169,15 @@ def test_playback_commands_target_spotify_active_device(
         ("volume", {"volume_percent": 100}),
     ],
 )
+@pytest.mark.parametrize("spotify_status", [200, 202, 204])
 def test_seek_and_volume_send_spotify_query_parameters(
-    client, monkeypatch, control_session, action, params,
+    client, monkeypatch, control_session, action, params, spotify_status,
 ):
     commands = []
 
     async def send(session_id, method, url):
         commands.append((session_id, method, httpx.URL(url)))
-        return httpx.Response(204)
+        return httpx.Response(spotify_status)
 
     monkeypatch.setattr(listening_room, "spotify_request", send)
     response = client.post(f"/api/listening-room/playback/{action}", params=params)

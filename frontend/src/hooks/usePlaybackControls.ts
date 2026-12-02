@@ -18,12 +18,12 @@ export function usePlaybackControls(onUpdate: () => void) {
 
         try {
             await sendPlaybackCommand(action);
-            onUpdate();
         } catch (error) {
             setError(error instanceof Error ? error.message : "Could not contact Spotify.");
         } finally {
             inFlight.current = false;
             setBusy(false);
+            onUpdate();
         }
     }
 

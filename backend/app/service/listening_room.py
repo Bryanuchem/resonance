@@ -90,7 +90,7 @@ async def control_playback(
     except (SpotifyUnavailable, httpx.HTTPError):
         raise PlaybackCommandError(502, "Spotify did not confirm the playback command.") from None
 
-    if response.status_code == 204:
+    if response.is_success:
         return
 
     if response.status_code == 404:
