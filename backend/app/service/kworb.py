@@ -1,0 +1,244 @@
+import re
+import threading
+import time
+from collections import Counter, OrderedDict
+from datetime import date
+from urllib.parse import urlsplit
+
+import httpx
+from bs4 import BeautifulSoup
+
+from app.schema.kworb import KworbArtist, KworbMonth, KworbPerformance, KworbRank
+
+BASE_URL = "https://kworb.net/spotify/"
+TRACK_SAMPLE_SIZE = 3
+RESULT_LIMIT = 10
+CACHE_TTL = 900
+CACHE_SIZE = 24
+ID_PATTERN = r"[A-Za-z0-9]{22}"
+ARTIST_LINK = re.compile(rf"/spotify/artist/({ID_PATTERN})_songs\.html$")
+TRACK_LINK = re.compile(rf"/track/({ID_PATTERN})(?:\.html)?$")
+ALBUM_LINK = re.compile(rf"/album/({ID_PATTERN})$")
+SNAPSHOT_DATE = re.compile(r"Last updated:\s*(\d{4}/\d{2}/\d{2})")
+
+
+class KworbUnavailable(ValueError):
+    pass
+
+
+class KworbPages:
+    def __init__(self):
+        self.client = httpx.Client(base_url=BASE_URL, timeout=12)
+        self.responses = OrderedDict()
+        self.lock = threading.Lock()
+
+    def load(self, page):
+        with self.lock:
+            cached = self.responses.get(page)
+            if cached and time.monotonic() - cached[0] < CACHE_TTL:
+                self.responses.move_to_end(page)
+                return cached[1]
+            response = self.client.get(page)
+            if response.status_code == 404:
+                return BeautifulSoup("", "html.parser")
+            response.raise_for_status()
+            document = BeautifulSoup(response.text, "html.parser")
+            self.responses[page] = (time.monotonic(), document)
+            self.responses.move_to_end(page)
+            if len(self.responses) > CACHE_SIZE:
+                self.responses.popitem(last=False)
+            return document
+
+
+pages = KworbPages()
+
+
+def text(cell):
+    return cell.get_text(" ", strip=True)
+
+
+def number(cell):
+    value = text(cell).replace(",", "")
+    return int(value) if value.isascii() and value.isdecimal() else None
+
+
+def parse_date(value):
+    try:
+        return date.fromisoformat(value.replace("/", "-"))
+    except ValueError:
+        return None
+
+
+def rows(table):
+    for row in table.find_all("tr"):
+        cells = row.find_all("td", recursive=False)
+        if cells:
+            yield cells
+
+
+def find_table(document, heading):
+    return next(
+        (table for table in document.find_all("table")
+         if any(text(cell) == heading for cell in table.find_all("th"))),
+        None,
+    )
+
+
+def required_table(document, heading):
+    table = find_table(document, heading)
+    if table is None:
+        raise KworbUnavailable(f"Kworb did not return its {heading} table.")
+    return table
+
+
+def artist_index():
+    document = pages.load("artists.html")
+    index = {}
+    for anchor in document.select("table a[href]"):
+        match = ARTIST_LINK.search(urlsplit(anchor["href"]).path)
+        if match:
+            index[match[1]] = KworbArtist(id=match[1], name=text(anchor))
+    if not index:
+        raise KworbUnavailable("Kworb did not return its artist index.")
+    return index
+
+
+def search_artists(term):
+    query = term.casefold().strip()
+    matches = [artist for artist in artist_index().values() if query in artist.name.casefold()]
+    return sorted(matches, key=lambda artist: (
+        not artist.name.casefold().startswith(query), artist.name.casefold(), artist.id,
+    ))[:20]
+
+
+def normalized_name(value):
+    return " ".join(value.replace("’", "'").split()).casefold()
+
+
+def released_songs(artist, year):
+    table = required_table(pages.load(f"songs_{year}.html"), "Artist and Title")
+    prefix = normalized_name(artist.name) + " - "
+    names = (normalized_name(text(cells[0])) for cells in rows(table))
+    return {name.removeprefix(prefix) for name in names if name.startswith(prefix)}
+
+
+def snapshot_ranks(document, heading, pattern, released=None):
+    result = []
+    for cells in rows(required_table(document, heading)):
+        anchor = cells[0].find("a", href=True)
+        match = pattern.search(urlsplit(anchor["href"]).path) if anchor else None
+        if len(cells) < 3 or match is None:
+            continue
+        title = text(cells[0])
+        streams = number(cells[1])
+        if streams is not None:
+            result.append(KworbRank(id=match[1], title=title, streams=streams, daily=number(cells[2])))
+    if released is not None:
+        labels = Counter(release_title(row.title) for row in result)
+        result = [
+            row for row in result
+            if not row.title.startswith("*")
+            and (
+                normalized_name(row.title) in released
+                or (labels[release_title(row.title)] == 1 and release_title(row.title) in released)
+            )
+        ]
+    return sorted(result, key=lambda row: (-row.streams, row.title))
+
+
+def release_title(title):
+    return re.sub(r"\s*\(feat\.[^()]+\)$", "", normalized_name(title))
+
+
+def snapshot_date(document):
+    match = SNAPSHOT_DATE.search(document.get_text(" ", strip=True))
+    return parse_date(match[1]) if match else None
+
+
+def snapshot(artist, release_year):
+    songs_document = pages.load(f"artist/{artist.id}_songs.html")
+    released = released_songs(artist, release_year) if release_year else None
+    songs = snapshot_ranks(songs_document, "Song Title", TRACK_LINK, released)
+    daily = total = None
+    albums = []
+    albums_as_of = None
+    if released is None:
+        totals = {
+            text(cells[0]): number(cells[1])
+            for cells in rows(required_table(songs_document, "As lead")) if len(cells) > 1
+        }
+        total, daily = totals.get("Streams"), totals.get("Daily")
+        albums_document = pages.load(f"artist/{artist.id}_albums.html")
+        if find_table(albums_document, "Album Title") is not None:
+            albums = snapshot_ranks(albums_document, "Album Title", ALBUM_LINK)
+            albums_as_of = snapshot_date(albums_document)
+
+    return KworbPerformance(
+        artist=artist, streams=total, daily=daily, songs_as_of=snapshot_date(songs_document),
+        albums_as_of=albums_as_of, songs=songs[:RESULT_LIMIT], albums=albums[:RESULT_LIMIT],
+        trend=[], chart_sample=[],
+    )
+
+
+def chart_candidates(artist, market, start, end):
+    table = required_table(pages.load(f"artist/{artist.id}.html"), "Peak Date")
+    headers = [text(cell) for cell in table.find_all("th")]
+    if market not in headers:
+        return []
+    market_column = headers.index(market)
+    results = {}
+    for cells in rows(table):
+        if len(cells) <= market_column or number(cells[market_column]) is None:
+            continue
+        anchor = cells[1].find("a", href=True)
+        match = TRACK_LINK.search(urlsplit(anchor["href"]).path) if anchor else None
+        if match:
+            peak = parse_date(text(cells[0]))
+            in_window = peak is not None and start <= peak <= end
+            results[match[1]] = (text(cells[1]), number(cells[2]) or 0, in_window)
+    return sorted(results.items(), key=lambda item: (
+        not item[1][2], -item[1][1], item[0],
+    ))[:TRACK_SAMPLE_SIZE]
+
+
+def chart_dates(document, market, start, end, frequency):
+    tables = [table for table in document.find_all("table") if table.find("th", string="Date")]
+    if len(tables) != 2:
+        raise KworbUnavailable("Kworb did not return its weekly and daily chart tables.")
+    table = tables[0 if frequency == "weekly" else 1]
+    headers = [text(cell) for cell in table.find_all("th")]
+    if market not in headers:
+        return
+    column = headers.index(market)
+    for cells in rows(table):
+        if len(cells) <= column:
+            continue
+        day = parse_date(text(cells[0]))
+        if day is None or day < start or day > end:
+            continue
+        stream_cell = cells[column].select_one(".s")
+        streams = number(stream_cell) if stream_cell else None
+        if streams is not None:
+            yield day, streams
+
+
+def chart_history(artist, market, start, end, frequency):
+    trend = Counter()
+    songs = []
+    sample = []
+    for identifier, (title, _, _) in chart_candidates(artist, market, start, end):
+        sample.append(title)
+        track = pages.load(f"track/{identifier}.html")
+        observations = list(chart_dates(track, market, start, end, frequency))
+        if observations:
+            songs.append(KworbRank(
+                id=identifier, title=title, streams=sum(value for _, value in observations),
+            ))
+        for day, value in observations:
+            trend[day.replace(day=1)] += value
+
+    return KworbPerformance(
+        artist=artist, streams=sum(trend.values()) if trend else None, chart_sample=sample,
+        songs=sorted(songs, key=lambda song: (-song.streams, song.title)), albums=[],
+        trend=[KworbMonth(month=month, streams=value) for month, value in sorted(trend.items())],
+    )
