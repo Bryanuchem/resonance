@@ -30,7 +30,7 @@ export function ObservatoryTrend({ artists }: { artists: ArtistPerformance[] }) 
         name: artists.some(({ artist: other }) => other.id !== artist.id && other.name === artist.name)
             ? `${artist.name} · ${artist.id.slice(-8)}`
             : artist.name,
-        counts: new Map(trend.map(({ month, listens }) => [month, listens])),
+        counts: new Map(trend.map(({ month, streams }) => [month, streams])),
     })), [artists]);
 
     useEffect(() => {
@@ -67,7 +67,7 @@ export function ObservatoryTrend({ artists }: { artists: ArtistPerformance[] }) 
 
     return (
         <section className="observatory-panel" aria-labelledby="trend-heading">
-            <h2 id="trend-heading">Monthly community listens</h2>
+            <h2 id="trend-heading">Monthly observed chart streams</h2>
             {months.length ? (
                 <>
                     <div className="observatory-chart" ref={surface} />
@@ -99,7 +99,7 @@ export function ObservatoryTrend({ artists }: { artists: ArtistPerformance[] }) 
                         </div>
                     </details>
                 </>
-            ) : <p>No matching community listens in this period.</p>}
+            ) : <p>No chart observations for the selected dates and market.</p>}
         </section>
     );
 }

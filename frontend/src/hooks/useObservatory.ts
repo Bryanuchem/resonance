@@ -8,9 +8,11 @@ type LoadState<T> =
 export function useObservatory<T>(
     request: ((signal: AbortSignal) => Promise<T>) | null,
     delay = 0,
+    revision = 0,
 ): LoadState<T> {
     const [result, setResult] = useState<{
         request: typeof request;
+        revision: number;
         state: LoadState<T>;
     }>();
 
@@ -21,12 +23,12 @@ export function useObservatory<T>(
             try {
                 const data = await request(controller.signal);
                 if (!controller.signal.aborted) {
-                    setResult({ request, state: { status: "ready", data } });
+                    setResult({ request, revision, state: { status: "ready", data } });
                 }
             } catch (error) {
                 if (!controller.signal.aborted) {
                     const message = error instanceof Error ? error.message : "Could not load Observatory.";
-                    setResult({ request, state: { status: "error", message } });
+                    setResult({ request, revision, state: { status: "error", message } });
                 }
             }
         }, delay);
@@ -34,8 +36,8 @@ export function useObservatory<T>(
             window.clearTimeout(timer);
             controller.abort();
         };
-    }, [request, delay]);
+    }, [request, delay, revision]);
 
     if (!request) return { status: "idle" };
-    return result?.request === request ? result.state : { status: "loading" };
+    return result?.request === request && result.revision === revision ? result.state : { status: "loading" };
 }

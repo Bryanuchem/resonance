@@ -12,39 +12,77 @@ import { useObservatory } from "../hooks/useObservatory";
 
 import "./observatory.css";
 
-const initialFilters = { start: "", end: "", releaseYear: "" };
-const maxArtists = 12;
+const markets = {
+    Global: "Global",
+    NG: "Nigeria",
+    US: "United States",
+    GB: "United Kingdom",
+    CA: "Canada",
+    ZA: "South Africa",
+    FR: "France",
+    DE: "Germany",
+};
+const maxArtists = 6;
+const currentYear = new Date().getFullYear();
+const pastYear = currentYear - 1;
 
 export function ObservatoryPage() {
     const [query, setQuery] = useState("");
     const [selected, setSelected] = useState<ObservatoryArtist[]>([]);
-    const [draft, setDraft] = useState<ObservatoryFilters>(initialFilters);
-    const [filters, setFilters] = useState<ObservatoryFilters>(initialFilters);
+    const [filters, setFilters] = useState<ObservatoryFilters>({ view: "snapshot", releaseYear: "" });
+    const [retry, setRetry] = useState(0);
     const term = query.trim();
-
+    const chart = filters.view === "chart";
+    const releaseYear = filters.view === "snapshot" ? filters.releaseYear : "";
     const search = useCallback((signal: AbortSignal) => findArtists(term, signal), [term]);
     const compare = useCallback(
         (signal: AbortSignal) => loadComparison(selected, filters, signal),
         [selected, filters],
     );
     const searchState = useObservatory(term.length >= 2 ? search : null, 250);
-    const comparisonState = useObservatory(compare);
-    const comparison = comparisonState.status === "ready" ? comparisonState.data : null;
+    const comparisonState = useObservatory(selected.length ? compare : null, 0, retry);
     const hits = searchState.status === "ready"
         ? searchState.data.filter((hit) => !selected.some((artist) => artist.id === hit.id))
         : [];
 
     function applyFilters(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        setFilters({ ...draft });
+        const data = new FormData(event.currentTarget);
+        if (chart) {
+            const start = String(data.get("start"));
+            const end = String(data.get("end"));
+            if (start > end) {
+                const input = event.currentTarget.querySelector<HTMLInputElement>("[name=end]");
+                input?.setCustomValidity("Choose a date on or after the start date.");
+                input?.reportValidity();
+                return;
+            }
+            setFilters({
+                view: "chart", start, end,
+                market: String(data.get("market")),
+                frequency: String(data.get("frequency")),
+            });
+        } else {
+            setFilters({ view: "snapshot", releaseYear: String(data.get("release_year")) });
+        }
     }
 
     return (
         <div className="room-content observatory">
             <header className="room-heading">
                 <h1>Observatory</h1>
-                <a href="https://listenbrainz.org/download/">ListenBrainz community data ↗</a>
+                <a href="https://kworb.net/spotify/">Kworb · Spotify data ↗</a>
             </header>
+
+            <div className="observatory-views" aria-label="Observatory view" role="group">
+                <button type="button" aria-pressed={!chart} onClick={() => setFilters({
+                    view: "snapshot", releaseYear: "",
+                })}>Catalogue snapshot</button>
+                <button type="button" aria-pressed={chart} onClick={() => setFilters({
+                    view: "chart", market: "Global", frequency: "weekly",
+                    start: `${pastYear}-01-01`, end: `${pastYear}-12-31`,
+                })}>Chart history</button>
+            </div>
 
             <section className="observatory-panel observatory-controls" aria-label="Comparison settings">
                 <div>
@@ -54,13 +92,13 @@ export function ObservatoryPage() {
                         type="search"
                         value={query}
                         onChange={(event) => setQuery(event.target.value)}
-                        placeholder="Search the indexed catalogue"
+                        placeholder="Search artists on Kworb"
                         disabled={selected.length >= maxArtists}
                     />
                     {searchState.status === "loading" && <p role="status">Searching artists…</p>}
                     {searchState.status === "error" && <p role="alert">{searchState.message}</p>}
                     {searchState.status === "ready" && !hits.length && (
-                        <p role="status">No additional matches in the indexed catalogue.</p>
+                        <p role="status">No additional matches in Kworb’s catalogue.</p>
                     )}
                     {!!hits.length && (
                         <ul className="observatory-results" aria-label="Artist results">
@@ -96,74 +134,84 @@ export function ObservatoryPage() {
                     {selected.length >= maxArtists && <p>Remove an artist to add another.</p>}
                 </div>
 
-                <form className="observatory-filters" onSubmit={applyFilters}>
-                    <label>
-                        Listening from
-                        <input
-                            type="date"
-                            value={draft.start}
-                            max={draft.end || undefined}
-                            onChange={(event) => setDraft({ ...draft, start: event.target.value })}
-                        />
-                    </label>
-                    <label>
-                        Listening through
-                        <input
-                            type="date"
-                            value={draft.end}
-                            min={draft.start || undefined}
-                            onChange={(event) => setDraft({ ...draft, end: event.target.value })}
-                        />
-                    </label>
-                    <label>
-                        First release year
-                        <input
-                            type="number"
-                            min="1"
-                            max="9999"
-                            placeholder="Any year"
-                            value={draft.releaseYear}
-                            onChange={(event) => setDraft({ ...draft, releaseYear: event.target.value })}
-                        />
-                    </label>
+                <form
+                    className="observatory-filters"
+                    key={filters.view}
+                    onSubmit={applyFilters}
+                    onInput={(event) => {
+                        event.currentTarget.querySelector<HTMLInputElement>("[name=end]")
+                            ?.setCustomValidity("");
+                    }}
+                >
+                    {chart ? (
+                        <>
+                            <label>Chart from<input name="start" type="date" required defaultValue={filters.start} /></label>
+                            <label>
+                                Chart through
+                                <input
+                                    name="end"
+                                    type="date"
+                                    required
+                                    defaultValue={filters.end}
+                                />
+                            </label>
+                            <label>
+                                Market
+                                <select name="market" defaultValue={filters.market}>
+                                    {Object.entries(markets).map(([id, name]) => (
+                                        <option value={id} key={id}>{name}</option>
+                                    ))}
+                                </select>
+                            </label>
+                            <label>
+                                Chart frequency
+                                <select name="frequency" defaultValue={filters.frequency}>
+                                    <option value="weekly">Weekly</option>
+                                    <option value="daily">Daily</option>
+                                </select>
+                            </label>
+                        </>
+                    ) : (
+                        <label>
+                            Song release year
+                            <select name="release_year" defaultValue={releaseYear}>
+                                <option value="">All releases</option>
+                                {Array.from({ length: currentYear - 2017 + 1 }, (_, index) => currentYear - index).map((year) => (
+                                    <option value={year} key={year}>{year}</option>
+                                ))}
+                            </select>
+                        </label>
+                    )}
                     <button type="submit">Apply filters</button>
                 </form>
             </section>
 
-            {comparisonState.status === "loading" && <p role="status">Loading community data…</p>}
-            {comparisonState.status === "error" && <p role="alert">{comparisonState.message}</p>}
-            {comparison && (
+            <p className="observatory-coverage">
+                {chart
+                    ? "Up to three charted songs per artist, prioritizing published peak dates in your window. Streams are grouped by published chart date. Missing observations are unknown."
+                    : "Current cumulative and daily figures published by Kworb. The release-year list covers lead-artist song matches only. Album years and historic catalogue totals are unavailable."}
+            </p>
+            {!selected.length && (
+                <section className="observatory-panel">
+                    <h2>Choose an artist to explore</h2>
+                    <p>Add more artists to compare the same metric.</p>
+                </section>
+            )}
+            {comparisonState.status === "loading" && <p role="status">Loading Kworb data…</p>}
+            {comparisonState.status === "error" && (
+                <div role="alert">
+                    <p>{comparisonState.message}</p>
+                    <button type="button" onClick={() => setRetry((current) => current + 1)}>Retry</button>
+                </div>
+            )}
+            {comparisonState.status === "ready" && (
                 <>
-                    {comparison.coverage_start ? (
-                        <p className="observatory-coverage">
-                            Indexed listens from {comparison.coverage_start} through {comparison.coverage_end} (UTC).
-                            {" "}Counts reflect the loaded ListenBrainz dataset.
-                        </p>
-                    ) : (
-                        <section className="observatory-panel">
-                            <h2>Load a ListenBrainz dataset</h2>
-                            <p>Build the local index with <code>scripts/build_observatory_dataset.py</code>.</p>
-                        </section>
-                    )}
-                    {comparison.coverage_start && !selected.length && (
-                        <section className="observatory-panel">
-                            <h2>Choose an artist to explore</h2>
-                            <p>Add more artists to compare monthly counts and top releases.</p>
-                        </section>
-                    )}
-                    {!!comparison.artists.length && (
-                        <>
-                            <ObservatoryTrend artists={comparison.artists} />
-                            <ObservatoryRankings artists={comparison.artists} />
-                            <p className="observatory-coverage">
-                                The release-year filter uses recording dates for trends and songs,
-                                and album dates for album rankings. Shared songs count once per credited artist.
-                            </p>
-                        </>
-                    )}
-                    {selected.length > 0 && comparison.coverage_start && !comparison.artists.length && (
-                        <p>No selected artists are present in this index.</p>
-                    )}
+                    {chart && <ObservatoryTrend artists={comparisonState.data.artists} />}
+                    <ObservatoryRankings
+                        artists={comparisonState.data.artists}
+                        chart={chart}
+                        releaseYear={releaseYear}
+                    />
                 </>
             )}
         </div>

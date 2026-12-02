@@ -9,7 +9,8 @@
 }
 
 .observatory button,
-.observatory input {
+.observatory input,
+.observatory select {
     min-height: 2.5rem;
     padding: 0.5rem 0.7rem;
     border: 1px solid var(--line);
@@ -169,4 +170,20 @@
         grid-column: auto;
         align-self: end;
     }
+}
+
+.observatory-views {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.observatory-views button[aria-pressed="true"] {
+    color: #231820;
+    background: var(--accent);
+}
+
+.observatory-filters select {
+    width: 100%;
+    min-width: 0;
 }

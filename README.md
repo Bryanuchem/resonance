@@ -69,7 +69,7 @@ See the [Time Capsule setup and import guide](docs/architecture/time-capsule.md)
 
 ## Observatory
 
-Search for one artist or compare several using monthly trends and top songs and albums. Listening dates and first release year are independent filters. Observatory uses a local ListenBrainz community-listen index. See the [Observatory data setup](docs/architecture/observatory.md).
+Search for one artist or compare several using Kworb catalogue snapshots and monthly chart history. The catalogue can filter songs by release year. Chart history filters by date range, market, and weekly or daily frequency. See the [Observatory data guide](docs/architecture/observatory.md).
 
 Playlist Studio, Music Universe, and Arcade are room shells.
 

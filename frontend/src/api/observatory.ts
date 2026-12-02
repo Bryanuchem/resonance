@@ -3,34 +3,31 @@ export interface ObservatoryArtist {
     name: string;
 }
 
-export interface RankedListen {
+export interface RankedStream {
     id: string;
     title: string;
-    listens: number;
+    streams: number;
+    daily: number | null;
 }
 
 export interface ArtistPerformance {
     artist: ObservatoryArtist;
-    listens: number;
-    trend: { month: string; listens: number }[];
-    songs: RankedListen[];
-    albums: RankedListen[];
+    streams: number | null;
+    daily: number | null;
+    songs_as_of: string | null;
+    albums_as_of: string | null;
+    trend: { month: string; streams: number }[];
+    songs: RankedStream[];
+    albums: RankedStream[];
+    chart_sample: string[];
 }
 
-export interface ObservatoryComparison {
-    artists: ArtistPerformance[];
-    coverage_start: string | null;
-    coverage_end: string | null;
-}
-
-export interface ObservatoryFilters {
-    start: string;
-    end: string;
-    releaseYear: string;
-}
+export type ObservatoryFilters =
+    | { view: "snapshot"; releaseYear: string }
+    | { view: "chart"; start: string; end: string; market: string; frequency: string };
 
 async function getObservatory<T>(path: string, params: URLSearchParams, signal: AbortSignal) {
-    const response = await fetch(`/api/observatory/${path}?${params}`, { signal, cache: "no-store" });
+    const response = await fetch(`/api/observatory/kworb/${path}?${params}`, { signal, cache: "no-store" });
     if (!response.ok) {
         const error = await response.json().catch(() => null);
         const detail = typeof error?.detail === "string" ? error.detail : "Observatory data is unavailable.";
@@ -48,10 +45,15 @@ export function loadComparison(
     filters: ObservatoryFilters,
     signal: AbortSignal,
 ) {
-    const params = new URLSearchParams();
+    const params = new URLSearchParams({ view: filters.view });
     artists.forEach((artist) => params.append("artist", artist.id));
-    if (filters.start) params.set("start", filters.start);
-    if (filters.end) params.set("end", filters.end);
-    if (filters.releaseYear) params.set("release_year", filters.releaseYear);
-    return getObservatory<ObservatoryComparison>("comparison", params, signal);
+    if (filters.view === "snapshot") {
+        if (filters.releaseYear) params.set("release_year", filters.releaseYear);
+    } else {
+        params.set("start", filters.start);
+        params.set("end", filters.end);
+        params.set("market", filters.market);
+        params.set("frequency", filters.frequency);
+    }
+    return getObservatory<{ artists: ArtistPerformance[] }>("comparison", params, signal);
 }
