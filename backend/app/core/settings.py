@@ -31,6 +31,10 @@ class Settings:
 
     history_import_timezone: str = os.getenv("RESONANCE_HISTORY_IMPORT_TIMEZONE", "")
 
+    observatory_dataset: Path = Path(os.getenv(
+        "RESONANCE_OBSERVATORY_DATASET", str(project_root / "data" / "observatory.parquet"),
+    ))
+
     def __post_init__(self):
         if not 0 <= self.history_import_hour <= 23:
             raise ValueError("RESONANCE_HISTORY_IMPORT_HOUR must be between 0 and 23.")
