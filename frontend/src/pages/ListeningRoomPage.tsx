@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import type { ListeningMode } from "../api/listeningRoom";
-import { spotifyControlsUrl, spotifyLoginUrl } from "../api/spotify";
+import { spotifyLoginUrl } from "../api/spotify";
 import { NowPlayingCard } from "../components/NowPlayingCard";
 import { PlaybackControls } from "../components/PlaybackControls";
 import { PlaybackDeck } from "../components/PlaybackDeck";
@@ -134,7 +134,7 @@ export function ListeningRoomPage() {
                     <>
                         {(!canControl || !spotify.connection?.can_read_playback) && (
                             <p className="room-notice">
-                                <a href={spotifyControlsUrl}>
+                                <a href={spotifyLoginUrl}>
                                     {canControl
                                         ? "Enable Spotify device volume"
                                         : "Enable Spotify playback controls"}

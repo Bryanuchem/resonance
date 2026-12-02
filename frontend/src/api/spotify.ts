@@ -1,5 +1,4 @@
-export const spotifyLoginUrl = "/api/auth/spotify/login";
-export const spotifyControlsUrl = `${spotifyLoginUrl}?controls=true`;
+export const spotifyLoginUrl = "/api/auth/spotify/login?controls=true";
 
 export interface SpotifyConnection {
     configured: boolean;

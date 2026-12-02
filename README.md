@@ -30,7 +30,7 @@ Open [the app](http://127.0.0.1:5173) or [the API docs](http://127.0.0.1:8000/do
 
 Spotify development mode requires Premium for the app owner and limits which accounts can use the app. See [Spotify's development mode guide](https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide).
 
-Initial Spotify sign-in requests current playback access. In Spotify mode, choose **Enable Spotify playback controls** for Play, Pause, Previous, Next, and seeking. Resonance also requests playback state to show the active device’s volume when Spotify exposes it. Existing connections can add that permission through **Enable Spotify device volume**. Commands target the active Spotify device and require Premium. Start playback in Spotify first if there is no active device.
+**Connect Spotify** requests current playback, active device state, and playback controls in one consent screen. These permissions let Resonance display the current track and device volume and send playback commands. Existing connections with limited permissions can enable controls or device volume from the Listening Room. Commands target the active Spotify device and require Premium. Start playback in Spotify first if there is no active device.
 
 Tokens live in the local backend process, and playback responses are transient. **Disconnect Spotify** clears the local session. Restarting the backend also clears it. Demo mode works with the client ID blank and uses fictional metadata.
 
