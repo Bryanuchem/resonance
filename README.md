@@ -61,6 +61,12 @@ Shortcuts include **J** for rewind, **K** for play or pause, **L** for next, **+
 
 [Demo video](docs/devlog/listening-room/demo.mp4) · [Preview GIF](docs/devlog/listening-room/preview.gif) · [Development log](docs/devlog/2026-12-02-listening-room.md)
 
-Time Capsule, Playlist Studio, Music Universe, Observatory, and Arcade are room shells.
+## Time Capsule
+
+Open **Time Capsule** to see **On This Day**, then explore the full listening timeline and ranked summaries with date filters. Time Capsule imports Spotify Extended Streaming History ZIPs from a private local inbox. It reports duplicate and invalid records, and lets you review a batch before importing its valid rows.
+
+See the [Time Capsule setup and import guide](docs/architecture/time-capsule.md) for the daily schedule and export downloader.
+
+Playlist Studio, Music Universe, Observatory, and Arcade are room shells.
 
 See the [architecture notes](docs/architecture/README.md) and [contribution guide](CONTRIBUTING.md).

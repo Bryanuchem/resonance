@@ -5,13 +5,14 @@ export const listeningRoom = {
     description: "Now playing from Spotify or the built-in demo.",
 };
 
+export const timeCapsule = {
+    path: "/time-capsule",
+    name: "Time Capsule",
+    symbol: "◷",
+    description: "Explore your listening history, rediscover old favourites, and see how your taste changes over time.",
+};
+
 export const futureRooms = [
-    {
-        path: "/time-capsule",
-        name: "Time Capsule",
-        symbol: "◷",
-        description: "Explore your listening history, rediscover old favourites, and see how your taste changes over time.",
-    },
     {
         path: "/playlist-studio",
         name: "Playlist Studio",
@@ -38,4 +39,4 @@ export const futureRooms = [
     },
 ] as const;
 
-export const rooms = [listeningRoom, ...futureRooms];
+export const rooms = [listeningRoom, timeCapsule, ...futureRooms];

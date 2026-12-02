@@ -1,7 +1,8 @@
 import { RoomShell } from "../components/RoomShell";
-import { futureRooms, listeningRoom } from "../navigation/rooms";
+import { futureRooms, listeningRoom, timeCapsule } from "../navigation/rooms";
 import { ListeningRoomPage } from "../pages/ListeningRoomPage";
 import { RoomPreviewPage } from "../pages/RoomPreviewPage";
+import { TimeCapsulePage } from "../pages/TimeCapsulePage";
 
 export function AppRoutes() {
     const path = window.location.pathname.replace(/\/+$/, "") || "/";
@@ -15,6 +16,8 @@ export function AppRoutes() {
 
     if (path === listeningRoom.path) {
         page = <ListeningRoomPage />;
+    } else if (path === timeCapsule.path) {
+        page = <TimeCapsulePage />;
     } else if (room) {
         page = <RoomPreviewPage {...room} />;
     }
