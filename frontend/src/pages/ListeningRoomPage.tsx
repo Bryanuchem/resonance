@@ -78,6 +78,29 @@ export function ListeningRoomPage() {
         }
     }
 
+    const playbackDeck = (
+        <PlaybackDeck
+            key={mode}
+            playback={playback}
+            observedAt={controls.observedAt}
+            disabled={mode === "spotify" && (controlsDisabled || !canControl)}
+            onSeek={mode === "demo"
+                ? setDemoPosition
+                : (positionMs) => void controls.run({ type: "seek", positionMs })}
+            onVolume={mode === "demo"
+                ? setDemoVolume
+                : (percent) => void controls.run({ type: "volume", percent })}
+        >
+            {mode === "spotify" && canControl && (
+                <PlaybackControls
+                    playing={playback?.status === "playing"}
+                    disabled={controlsDisabled}
+                    onCommand={controls.run}
+                />
+            )}
+        </PlaybackDeck>
+    );
+
     return (
         <div className="room-content listening-room" data-view={view}>
             <header className="room-heading">
@@ -113,27 +136,8 @@ export function ListeningRoomPage() {
                 error={nowPlaying.error}
                 loading={nowPlaying.loading}
                 onRefresh={nowPlaying.refresh}
+                controls={playbackDeck}
             >
-                <PlaybackDeck
-                    key={mode}
-                    playback={playback}
-                    observedAt={controls.observedAt}
-                    disabled={mode === "spotify" && (controlsDisabled || !canControl)}
-                    onSeek={mode === "demo"
-                        ? setDemoPosition
-                        : (positionMs) => void controls.run({ type: "seek", positionMs })}
-                    onVolume={mode === "demo"
-                        ? setDemoVolume
-                        : (percent) => void controls.run({ type: "volume", percent })}
-                >
-                    {mode === "spotify" && canControl && (
-                        <PlaybackControls
-                            playing={playback?.status === "playing"}
-                            disabled={controlsDisabled}
-                            onCommand={controls.run}
-                        />
-                    )}
-                </PlaybackDeck>
                 {mode === "spotify" && (
                     <>
                         {(!canControl || !spotify.connection?.can_read_playback) && (

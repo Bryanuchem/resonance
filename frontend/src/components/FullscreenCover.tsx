@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { AlbumArtwork } from "./AlbumArtwork";
 import { PlayerIcon } from "./PlayerIcon";
@@ -7,19 +7,21 @@ import "./fullscreenCover.css";
 
 interface FullscreenCoverProps {
     title: string;
+    artist: string;
     album: string;
     url: string | null;
     demo: boolean;
+    controls: ReactNode;
 }
 
-export function FullscreenCover({ title, album, url, demo }: FullscreenCoverProps) {
+export function FullscreenCover({ title, artist, album, url, demo, controls }: FullscreenCoverProps) {
     const trigger = useRef<HTMLButtonElement>(null);
     const dialog = useRef<HTMLDialogElement>(null);
     const stage = useRef<HTMLDivElement>(null);
     const enteredFullscreen = useRef(false);
-    const hideTitleTimer = useRef<number | undefined>(undefined);
+    const hideControlsTimer = useRef<number | undefined>(undefined);
     const [open, setOpen] = useState(false);
-    const [showTitle, setShowTitle] = useState(false);
+    const [showControls, setShowControls] = useState(false);
 
     useEffect(() => {
         function handleFullscreenChange() {
@@ -34,14 +36,14 @@ export function FullscreenCover({ title, album, url, demo }: FullscreenCoverProp
         document.addEventListener("fullscreenchange", handleFullscreenChange);
         return () => {
             document.removeEventListener("fullscreenchange", handleFullscreenChange);
-            window.clearTimeout(hideTitleTimer.current);
+            window.clearTimeout(hideControlsTimer.current);
         };
     }, []);
 
-    function revealTitle() {
-        window.clearTimeout(hideTitleTimer.current);
-        setShowTitle(true);
-        hideTitleTimer.current = window.setTimeout(() => setShowTitle(false), 2400);
+    function revealControls() {
+        window.clearTimeout(hideControlsTimer.current);
+        setShowControls(true);
+        hideControlsTimer.current = window.setTimeout(() => setShowControls(false), 2400);
     }
 
     function showCover() {
@@ -85,8 +87,8 @@ export function FullscreenCover({ title, album, url, demo }: FullscreenCoverProp
                 ref={dialog}
                 aria-label={`Album cover for ${album}`}
                 onClose={() => {
-                    window.clearTimeout(hideTitleTimer.current);
-                    setShowTitle(false);
+                    window.clearTimeout(hideControlsTimer.current);
+                    setShowControls(false);
                     setOpen(false);
                     trigger.current?.focus({ preventScroll: true });
                 }}
@@ -94,12 +96,19 @@ export function FullscreenCover({ title, album, url, demo }: FullscreenCoverProp
                 <div
                     className="cover-stage"
                     ref={stage}
-                    onPointerMove={revealTitle}
-                    onPointerDown={revealTitle}
-                    data-show-title={showTitle ? "true" : undefined}
+                    onPointerMove={revealControls}
+                    onPointerDown={revealControls}
+                    data-show-controls={showControls ? "true" : undefined}
                 >
                     {open && <AlbumArtwork url={url} demo={demo} />}
-                    {open && <p className="cover-track-title">{title}</p>}
+                    {open && (
+                        <div className="cover-footer">
+                            <div className="cover-controls">{controls}</div>
+                            <p className="cover-track-title" title={`${title} · ${artist}`}>
+                                {title} <span>· {artist}</span>
+                            </p>
+                        </div>
+                    )}
                     <button
                         className="cover-close"
                         type="button"

@@ -12,6 +12,7 @@ interface NowPlayingCardProps {
     error: string | null;
     loading: boolean;
     onRefresh: () => void;
+    controls: ReactNode;
     children: ReactNode;
 }
 
@@ -21,6 +22,7 @@ export function NowPlayingCard({
     error,
     loading,
     onRefresh,
+    controls,
     children,
 }: NowPlayingCardProps) {
     const track = playback?.track;
@@ -32,6 +34,7 @@ export function NowPlayingCard({
                 loading={loading}
                 onRefresh={onRefresh}
             >
+                {controls}
                 {children}
             </PlaybackStateCard>
         );
@@ -50,9 +53,11 @@ export function NowPlayingCard({
             {(track.artwork_url || mode === "demo") && (
                 <FullscreenCover
                     title={track.title}
+                    artist={track.artist}
                     album={track.album}
                     url={track.artwork_url}
                     demo={mode === "demo"}
+                    controls={controls}
                 />
             )}
             <div className="track-details">
@@ -69,6 +74,7 @@ export function NowPlayingCard({
                         </p>
                     )}
                 </div>
+                {controls}
                 {children}
                 {track.spotify_url && (
                     <div className="track-links">
