@@ -141,6 +141,14 @@ def parse_playback(response: httpx.Response) -> NowPlaying:
         volume = device.get("volume_percent")
 
     if not item or playback.get("currently_playing_type") != "track":
+        if playback.get("is_playing"):
+            return NowPlaying(
+                mode="spotify",
+                status="interlude",
+                message="Spotify is playing audio without track details.",
+                volume_percent=volume,
+            )
+
         return NowPlaying(
             mode="spotify",
             status="idle",
@@ -148,26 +156,49 @@ def parse_playback(response: httpx.Response) -> NowPlaying:
             volume_percent=volume,
         )
 
-    album = item.get("album") or {}
-    images = album.get("images") or []
-    artists = [
-        artist["name"] for artist in item.get("artists", []) if artist.get("name")
-    ]
     return NowPlaying(
         mode="spotify",
         status="playing" if playback.get("is_playing") else "paused",
         progress_ms=playback.get("progress_ms"),
         duration_ms=item.get("duration_ms"),
         volume_percent=volume,
-        track=Track(
-            title=item["name"],
-            artist=", ".join(artists) or "Unknown artist",
-            artists=artists,
-            album=album.get("name") or "Unknown album",
-            artwork_url=images[0].get("url") if images else None,
-            spotify_url=(item.get("external_urls") or {}).get("spotify"),
-        ),
+        track=parse_track(item),
     )
+
+
+def parse_track(item: dict) -> Track:
+    album = item.get("album") or {}
+    images = album.get("images") or []
+    artists = [
+        artist["name"] for artist in item.get("artists", []) if artist.get("name")
+    ]
+    return Track(
+        title=item["name"],
+        artist=", ".join(artists) or "Unknown artist",
+        artists=artists,
+        album=album.get("name") or "Unknown album",
+        artwork_url=images[0].get("url") if images else None,
+        spotify_url=(item.get("external_urls") or {}).get("spotify"),
+    )
+
+
+async def upcoming_track(session_id: str | None) -> Track | None:
+    if not get_session(session_id):
+        return None
+
+    try:
+        response = await spotify_request(session_id, "GET", f"{SPOTIFY_PLAYER_URL}/queue")
+        if response.status_code != 200:
+            return None
+
+        queue = response.json().get("queue") or []
+        if queue and queue[0].get("type") == "track":
+            return parse_track(queue[0])
+    except (SpotifyDisconnected, SpotifyUnavailable, httpx.HTTPError,
+            ValueError, TypeError, KeyError, AttributeError):
+        return None
+
+    return None
 
 
 async def spotify_now_playing(session_id: str | None) -> NowPlaying:

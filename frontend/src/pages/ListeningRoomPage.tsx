@@ -8,6 +8,7 @@ import { PlaybackDeck } from "../components/PlaybackDeck";
 import { useNowPlaying } from "../hooks/useNowPlaying";
 import { usePlaybackControls } from "../hooks/usePlaybackControls";
 import { useSpotifyConnection } from "../hooks/useSpotifyConnection";
+import { useUpcomingTrack } from "../hooks/useUpcomingTrack";
 import { ListeningModeSelector } from "../navigation/ListeningModeSelector";
 import {
     listeningViews,
@@ -41,6 +42,7 @@ export function ListeningRoomPage() {
     const connected = spotify.connection?.connected === true;
     const mode = connected ? selectedMode : "demo";
     const nowPlaying = useNowPlaying(mode);
+    const upcoming = useUpcomingTrack(nowPlaying.playback);
     const controls = usePlaybackControls(
         nowPlaying.playback,
         nowPlaying.observedAt,
@@ -52,13 +54,20 @@ export function ListeningRoomPage() {
         nowPlaying.loading ||
         spotify.disconnecting ||
         nowPlaying.playback?.status === "disconnected";
-    const playback = mode === "demo" && nowPlaying.playback
+    let playback = mode === "demo" && nowPlaying.playback
         ? {
             ...nowPlaying.playback,
             progress_ms: demoPosition ?? nowPlaying.playback.progress_ms,
             volume_percent: demoVolume ?? nowPlaying.playback.volume_percent,
         }
         : controls.playback;
+    const track = playback?.track;
+    if (playback && track?.spotify_url && track.spotify_url === upcoming?.spotify_url) {
+        playback = {
+            ...playback,
+            track: { ...track, artwork_url: track.artwork_url ?? upcoming.artwork_url },
+        };
+    }
 
     useEffect(() => {
         if (connected) {
@@ -93,7 +102,7 @@ export function ListeningRoomPage() {
         >
             {mode === "spotify" && canControl && (
                 <PlaybackControls
-                    playing={playback?.status === "playing"}
+                    playing={playback?.status === "playing" || playback?.status === "interlude"}
                     disabled={controlsDisabled}
                     onCommand={controls.run}
                 />
@@ -133,6 +142,7 @@ export function ListeningRoomPage() {
             <NowPlayingCard
                 mode={mode}
                 playback={playback}
+                lastTrack={nowPlaying.lastTrack}
                 error={nowPlaying.error}
                 loading={nowPlaying.loading}
                 onRefresh={nowPlaying.refresh}

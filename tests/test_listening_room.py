@@ -332,6 +332,44 @@ def test_spotify_maps_a_paused_track(client, monkeypatch):
     assert data["track"]["artists"] == ["A Test Artist", "Guest, Jr."]
 
 
+@pytest.mark.parametrize("playing", [True, False])
+def test_unknown_spotify_audio_distinguishes_interlude_from_idle(playing):
+    response = httpx.Response(
+        200,
+        request=httpx.Request("GET", "https://api.spotify.com"),
+        json={"currently_playing_type": "unknown", "is_playing": playing, "item": None},
+    )
+
+    playback = listening_room.parse_playback(response)
+
+    assert playback.status == ("interlude" if playing else "idle")
+    assert playback.track is None
+    assert playback.progress_ms is None
+
+
+@pytest.mark.parametrize("first_type", ["track", "episode"])
+def test_up_next_uses_only_the_first_queue_item(
+    client, monkeypatch, control_session, first_type,
+):
+    async def send(session_id, method, url):
+        assert (session_id, method, url) == (
+            "control-test", "GET", "https://api.spotify.com/v1/me/player/queue",
+        )
+        return httpx.Response(200, json={"queue": [
+            {"type": first_type, "name": "First in queue", "artists": [{"name": "Artist"}]},
+            {"type": "track", "name": "Second in queue"},
+        ]})
+
+    monkeypatch.setattr(listening_room, "spotify_request", send)
+    response = client.get("/api/listening-room/up-next")
+
+    assert response.headers["Cache-Control"] == "no-store"
+    if first_type == "track":
+        assert response.json()["title"] == "First in queue"
+    else:
+        assert response.json() is None
+
+
 @pytest.mark.parametrize(
     ("scope", "suffix", "device", "expected_volume"),
     [

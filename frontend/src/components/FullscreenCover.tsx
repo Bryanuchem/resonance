@@ -35,6 +35,7 @@ export function FullscreenCover({
             ? ""
             : original;
     });
+    const caption = credit ? `${credit} - ${song}` : song;
     const trigger = useRef<HTMLButtonElement>(null);
     const dialog = useRef<HTMLDialogElement>(null);
     const stage = useRef<HTMLDivElement>(null);
@@ -124,8 +125,8 @@ export function FullscreenCover({
                     {open && (
                         <div className="cover-footer">
                             <div className="cover-controls">{controls}</div>
-                            <p className="cover-track-title" title={`${credit} - ${song}`}>
-                                {credit} <span>- {song}</span>
+                            <p className="cover-track-title" title={caption}>
+                                {credit ? <>{credit} <span>- {song}</span></> : song}
                             </p>
                         </div>
                     )}

@@ -33,6 +33,7 @@ export type PlaybackStatus =
     | "playing"
     | "paused"
     | "idle"
+    | "interlude"
     | "disconnected"
     | "unavailable";
 
@@ -70,4 +71,9 @@ export async function fetchNowPlaying(
     }
 
     return response.json();
+}
+
+export async function fetchUpcomingTrack(signal: AbortSignal): Promise<Track | null> {
+    const response = await fetch("/api/listening-room/up-next", { signal, cache: "no-store" });
+    return response.ok ? response.json() : null;
 }

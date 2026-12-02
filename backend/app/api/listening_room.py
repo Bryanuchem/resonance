@@ -3,12 +3,13 @@ from typing import Annotated
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Query, Response
 
 from app.constants.spotify import SESSION_COOKIE
-from app.schema.listening_room import ListeningMode, NowPlaying, PlaybackAction, PlaybackCommand
+from app.schema.listening_room import ListeningMode, NowPlaying, PlaybackAction, PlaybackCommand, Track
 from app.service.listening_room import (
     PlaybackCommandError,
     control_playback,
     demo_now_playing,
     spotify_now_playing,
+    upcoming_track,
 )
 
 from .dependencies import require_frontend_origin
@@ -30,6 +31,12 @@ async def now_playing(
         return demo_now_playing()
 
     return await spotify_now_playing(session_id)
+
+
+@router.get("/up-next", response_model=Track | None)
+async def up_next(response: Response, session_id: SESSION = None) -> Track | None:
+    response.headers["Cache-Control"] = "no-store"
+    return await upcoming_track(session_id)
 
 
 @router.post(

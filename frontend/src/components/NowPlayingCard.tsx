@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import type { ListeningMode, NowPlaying } from "../api/listeningRoom";
+import type { ListeningMode, NowPlaying, Track } from "../api/listeningRoom";
 
 import { AlbumArtwork } from "./AlbumArtwork";
 import { FullscreenCover } from "./FullscreenCover";
@@ -9,6 +9,7 @@ import { PlaybackStateCard } from "./PlaybackStateCard";
 interface NowPlayingCardProps {
     mode: ListeningMode;
     playback: NowPlaying | null;
+    lastTrack: Track | null;
     error: string | null;
     loading: boolean;
     onRefresh: () => void;
@@ -19,13 +20,15 @@ interface NowPlayingCardProps {
 export function NowPlayingCard({
     mode,
     playback,
+    lastTrack,
     error,
     loading,
     onRefresh,
     controls,
     children,
 }: NowPlayingCardProps) {
-    const track = playback?.track;
+    const interlude = playback?.status === "interlude";
+    const track = interlude ? lastTrack : playback?.track;
     if (!track) {
         return (
             <PlaybackStateCard
@@ -40,7 +43,7 @@ export function NowPlayingCard({
         );
     }
 
-    const status = playback.status === "playing" ? "Playing" : "Paused";
+    const status = playback?.status === "playing" ? "Playing" : "Paused";
 
     return (
         <section className="now-playing" aria-label="Now playing">
@@ -52,9 +55,9 @@ export function NowPlayingCard({
             </div>
             {(track.artwork_url || mode === "demo") && (
                 <FullscreenCover
-                    title={track.title}
-                    artist={track.artist}
-                    artists={track.artists}
+                    title={interlude ? "Spotify interlude" : track.title}
+                    artist={interlude ? "" : track.artist}
+                    artists={interlude ? undefined : track.artists}
                     album={track.album}
                     url={track.artwork_url}
                     demo={mode === "demo"}
@@ -66,9 +69,15 @@ export function NowPlayingCard({
                     <p className="playback-label">
                         {mode === "demo" ? "Demo preview" : "Spotify now playing"}
                     </p>
-                    <h2>{track.title}</h2>
-                    <p className="track-artist">{track.artist}</p>
-                    <p className="track-meta">{track.album} · {status}</p>
+                    <h2>{interlude ? "Spotify interlude" : track.title}</h2>
+                    {interlude ? (
+                        <p className="track-meta">Last track: {track.title} · {track.artist}</p>
+                    ) : (
+                        <>
+                            <p className="track-artist">{track.artist}</p>
+                            <p className="track-meta">{track.album} · {status}</p>
+                        </>
+                    )}
                     {mode === "demo" && (
                         <p className="track-meta">
                             Fictional track data. No audio plays in demo mode.
@@ -77,7 +86,7 @@ export function NowPlayingCard({
                 </div>
                 {controls}
                 {children}
-                {track.spotify_url && (
+                {track.spotify_url && !interlude && (
                     <div className="track-links">
                         <a
                             className="track-link"

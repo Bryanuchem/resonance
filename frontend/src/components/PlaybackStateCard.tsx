@@ -38,9 +38,10 @@ export function PlaybackStateCard({
     const disconnected = playback?.status === "disconnected";
     const failed = Boolean(error || playback?.status === "unavailable");
     const waitingToRetry = Boolean(playback?.retry_after_seconds);
+    const interlude = playback?.status === "interlude";
     const title = disconnected
         ? "Spotify disconnected"
-        : failed ? "Playback unavailable" : "Nothing playing";
+        : failed ? "Playback unavailable" : interlude ? "Spotify interlude" : "Nothing playing";
     const message = error ?? playback?.message ?? (
         disconnected
             ? "Reconnect your Spotify account to see what’s playing."
@@ -69,14 +70,14 @@ export function PlaybackStateCard({
                     </button>
                 ) : (
                     <>
-                        <a
+                        {!interlude && <a
                             className="connection-action"
                             href="https://open.spotify.com/"
                             target="_blank"
                             rel="noreferrer"
                         >
                             Open Spotify
-                        </a>
+                        </a>}
                         {children}
                     </>
                 )}

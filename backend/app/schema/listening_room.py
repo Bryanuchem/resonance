@@ -9,6 +9,7 @@ PlaybackStatus = Literal[
     "playing",
     "paused",
     "idle",
+    "interlude",
     "disconnected",
     "unavailable",
 ]
