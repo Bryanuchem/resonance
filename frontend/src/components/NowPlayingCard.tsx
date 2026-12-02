@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { ListeningMode, NowPlaying, Track } from "../api/listeningRoom";
+import { formatTrackCredit } from "../utils/trackCredit";
 
 import { AlbumArtwork } from "./AlbumArtwork";
 import { FullscreenCover } from "./FullscreenCover";
@@ -44,6 +45,7 @@ export function NowPlayingCard({
     }
 
     const status = playback?.status === "playing" ? "Playing" : "Paused";
+    const { credit, song } = formatTrackCredit(track.title, track.artist, track.artists);
 
     return (
         <section className="now-playing" aria-label="Now playing">
@@ -69,12 +71,12 @@ export function NowPlayingCard({
                     <p className="playback-label">
                         {mode === "demo" ? "Demo preview" : "Spotify now playing"}
                     </p>
-                    <h2>{interlude ? "Spotify interlude" : track.title}</h2>
+                    <h2>{interlude ? "Spotify interlude" : song}</h2>
                     {interlude ? (
                         <p className="track-meta">Last track: {track.title} · {track.artist}</p>
                     ) : (
                         <>
-                            <p className="track-artist">{track.artist}</p>
+                            <p className="track-artist">{credit}</p>
                             <p className="track-meta">{track.album} · {status}</p>
                         </>
                     )}

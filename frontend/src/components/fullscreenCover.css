@@ -103,6 +103,13 @@ body:has(.cover-dialog[open]) {
     }
 }
 
+.cover-top {
+    position: absolute;
+    z-index: 3;
+    inset: 0 0 auto;
+    height: clamp(3.5rem, 12dvh, 7rem);
+}
+
 .cover-close {
     position: absolute;
     z-index: 2;
@@ -126,7 +133,7 @@ body:has(.cover-dialog[open]) {
         opacity: 0;
     }
 
-    .cover-close:hover,
+    .cover-top:hover .cover-close,
     .cover-close:focus-visible {
         opacity: 1;
     }

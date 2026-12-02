@@ -14,12 +14,30 @@ from app.constants.spotify import (
     SPOTIFY_PLAYBACK_STATE_SCOPE,
 )
 from app.core.settings import Settings
+from app.core.spotify_session_store import keyring
 from app.main import app
 from app.schema.spotify import SpotifyToken
 from app.service import listening_room, spotify
 
 AUTH = "/api/auth/spotify"
 PLAYER = "/api/listening-room/now-playing"
+
+
+@pytest.fixture(autouse=True)
+def isolated_credential_store(monkeypatch):
+    entries = {}
+    monkeypatch.setattr(keyring, "get_password", lambda service, name: entries.get((service, name)))
+    monkeypatch.setattr(
+        keyring,
+        "set_password",
+        lambda service, name, secret: entries.__setitem__((service, name), secret),
+    )
+    monkeypatch.setattr(
+        keyring,
+        "delete_password",
+        lambda service, name: entries.pop((service, name), None),
+    )
+    return entries
 
 
 @pytest.fixture
@@ -50,6 +68,35 @@ def test_login_reports_missing_configuration(client, monkeypatch):
         "can_read_playback": False,
     }
     assert client.get(f"{AUTH}/login").status_code == 503
+
+
+@pytest.mark.parametrize("expire", [False, True])
+def test_saved_session_restores_once_or_expires(monkeypatch, isolated_credential_store, expire):
+    config = Settings(spotify_client_id="saved-session-test")
+    monkeypatch.setattr(spotify, "settings", config)
+    now = time.monotonic()
+    session = spotify.SpotifySession(
+        token=SpotifyToken(
+            access_token="fake-access",
+            refresh_token="fake-refresh",
+            expires_in=3600,
+        ),
+        expires_at=now + (-1 if expire else 86400),
+        token_expires_at=now + 3600,
+    )
+    spotify.persist_session("saved-test-cookie", session)
+
+    restored = spotify.get_session("saved-test-cookie")
+    if expire:
+        assert restored is None
+        assert not isolated_credential_store
+    else:
+        assert restored is not None
+        assert restored.token.refresh_token == "fake-refresh"
+        assert restored.expires_at == pytest.approx(session.expires_at, abs=0.01)
+        spotify.disconnect("saved-test-cookie")
+        assert spotify.get_session("saved-test-cookie") is None
+        assert not isolated_credential_store
 
 
 def test_oauth_state_login_and_logout(client, monkeypatch):

@@ -32,7 +32,7 @@ Spotify development mode requires Premium for the app owner and limits which acc
 
 **Connect Spotify** requests current playback, active device state, and playback controls in one consent screen. These permissions let Resonance display the current track and device volume and send playback commands. Existing connections with limited permissions can enable controls or device volume from the Listening Room. Commands target the active Spotify device and require Premium. Start playback in Spotify first if there is no active device.
 
-Tokens live in the local backend process, and playback responses are transient. **Disconnect Spotify** clears the local session. Restarting the backend also clears it. Demo mode works with the client ID blank and uses fictional metadata.
+On systems with an OS credential store, Resonance can restore the latest local Spotify session after a backend restart for up to 24 hours from sign-in. It refreshes Spotify access tokens during that window. **Disconnect Spotify** removes the saved session. Without a credential store, the session lasts until the backend stops. Demo mode works with the client ID blank and uses fictional metadata.
 
 ### Docker
 

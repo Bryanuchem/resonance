@@ -18,6 +18,7 @@ from app.constants.spotify import (
     SPOTIFY_TOKEN_URL,
     STATE_TTL_SECONDS,
 )
+from app.core import spotify_session_store
 from app.core.settings import settings
 from app.schema.spotify import SpotifyToken
 
@@ -118,18 +119,34 @@ async def finish_login(code: str, verifier: str, previous_id: str | None) -> str
     })
 
     now = time.monotonic()
+    disconnect(previous_id)
     for session_id, session in list(sessions.items()):
-        if session_id == previous_id or session.expires_at <= now:
-            del sessions[session_id]
+        if session.expires_at <= now:
+            disconnect(session_id)
 
     session_id = secrets.token_urlsafe(32)
-    sessions[session_id] = SpotifySession(
+    session = SpotifySession(
         token=token,
         expires_at=now + SESSION_TTL_SECONDS,
         token_expires_at=now + token.expires_in,
     )
+    sessions[session_id] = session
+    persist_session(session_id, session)
 
     return session_id
+
+
+def persist_session(session_id: str, session: SpotifySession) -> None:
+    epoch_offset = time.time() - time.monotonic()
+    spotify_session_store.save(
+        settings.spotify_client_id,
+        spotify_session_store.StoredSession(
+            session_id=session_id,
+            token=session.token,
+            expires_at=session.expires_at + epoch_offset,
+            token_expires_at=session.token_expires_at + epoch_offset,
+        ),
+    )
 
 
 def get_session(session_id: str | None) -> SpotifySession | None:
@@ -137,8 +154,23 @@ def get_session(session_id: str | None) -> SpotifySession | None:
         return None
 
     session = sessions.get(session_id)
+    if session is None:
+        saved = spotify_session_store.load(settings.spotify_client_id)
+        if saved is None or not secrets.compare_digest(
+            saved.session_id.encode(), session_id.encode(),
+        ):
+            return None
+
+        epoch_offset = time.time() - time.monotonic()
+        session = SpotifySession(
+            token=saved.token,
+            expires_at=saved.expires_at - epoch_offset,
+            token_expires_at=saved.token_expires_at - epoch_offset,
+        )
+        sessions[session_id] = session
+
     if session is not None and session.expires_at <= time.monotonic():
-        sessions.pop(session_id, None)
+        disconnect(session_id)
         return None
 
     return session
@@ -147,6 +179,7 @@ def get_session(session_id: str | None) -> SpotifySession | None:
 def disconnect(session_id: str | None) -> None:
     if session_id:
         sessions.pop(session_id, None)
+        spotify_session_store.remove(settings.spotify_client_id, session_id)
 
 
 def has_scope(session_id: str | None, scope: str) -> bool:
@@ -233,4 +266,7 @@ async def get_access_token(
             },
         )
         session.token_expires_at = time.monotonic() + token.expires_in
+        saved = spotify_session_store.load(settings.spotify_client_id)
+        if session_id and saved and saved.session_id == session_id:
+            persist_session(session_id, session)
         return token.access_token

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { formatTrackCredit } from "../utils/trackCredit";
 import { AlbumArtwork } from "./AlbumArtwork";
 import { PlayerIcon } from "./PlayerIcon";
 
@@ -24,17 +25,7 @@ export function FullscreenCover({
     demo,
     controls,
 }: FullscreenCoverProps) {
-    const [leadArtist = artist, ...featuredArtists] = artists ?? [];
-    const credit = featuredArtists.length
-        ? `${leadArtist} ft ${featuredArtists.join(" & ")}`
-        : leadArtist;
-    const song = title.replace(/\s*\((?:feat\.?|ft\.?)\s+([^)]+)\)/gi, (original, names: string) => {
-        const creditedNames = featuredArtists.map((name) => name.toLowerCase());
-        const creditText = names.toLowerCase();
-        return creditedNames.length && creditedNames.every((name) => creditText.includes(name))
-            ? ""
-            : original;
-    });
+    const { credit, song } = formatTrackCredit(title, artist, artists);
     const caption = credit ? `${credit} - ${song}` : song;
     const trigger = useRef<HTMLButtonElement>(null);
     const dialog = useRef<HTMLDialogElement>(null);
@@ -130,14 +121,16 @@ export function FullscreenCover({
                             </p>
                         </div>
                     )}
-                    <button
-                        className="cover-close"
-                        type="button"
-                        aria-label="Close fullscreen cover"
-                        onClick={hideCover}
-                    >
-                        <span aria-hidden="true">×</span>
-                    </button>
+                    <div className="cover-top">
+                        <button
+                            className="cover-close"
+                            type="button"
+                            aria-label="Close fullscreen cover"
+                            onClick={hideCover}
+                        >
+                            <span aria-hidden="true">×</span>
+                        </button>
+                    </div>
                 </div>
             </dialog>
         </>
