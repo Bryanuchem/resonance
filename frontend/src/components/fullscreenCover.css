@@ -65,3 +65,14 @@ body:has(.cover-dialog[open]) {
         width: min(88vw, 65dvh);
     }
 }
+.now-playing > .cover-trigger {
+    position: absolute;
+    z-index: 2;
+    inset: 0.75rem 0.75rem auto auto;
+    border-radius: 0.45rem;
+    background: #211a2380;
+}
+
+.now-playing > .cover-trigger:hover {
+    background: #3a2e3c;
+}

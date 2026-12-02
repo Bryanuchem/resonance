@@ -47,6 +47,13 @@ export function NowPlayingCard({
                     <span />
                 </div>
             </div>
+            {(track.artwork_url || mode === "demo") && (
+                <FullscreenCover
+                    title={track.album}
+                    url={track.artwork_url}
+                    demo={mode === "demo"}
+                />
+            )}
             <div className="track-details">
                 <div className="track-summary" aria-live="polite" aria-atomic="true">
                     <p className="playback-label">
@@ -62,8 +69,8 @@ export function NowPlayingCard({
                     )}
                 </div>
                 {children}
-                <div className="track-links">
-                    {track.spotify_url && (
+                {track.spotify_url && (
+                    <div className="track-links">
                         <a
                             className="track-link"
                             href={track.spotify_url}
@@ -72,15 +79,8 @@ export function NowPlayingCard({
                         >
                             Open in Spotify <span aria-hidden="true">↗</span>
                         </a>
-                    )}
-                    {(track.artwork_url || mode === "demo") && (
-                        <FullscreenCover
-                            title={track.album}
-                            url={track.artwork_url}
-                            demo={mode === "demo"}
-                        />
-                    )}
-                </div>
+                    </div>
+                )}
             </div>
         </section>
     );

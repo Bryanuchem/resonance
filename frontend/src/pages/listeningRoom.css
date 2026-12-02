@@ -301,6 +301,10 @@
     font-size: 1rem;
 }
 
+[data-view="desktop"] .now-playing:has(> .cover-trigger) .track-summary {
+    padding-inline-end: 1.6rem;
+}
+
 @media (max-width: 38rem) {
     .listening-toolbar {
         gap: 0.4rem;
