@@ -1,9 +1,11 @@
 import { useState } from "react";
 
 import type { ListeningMode } from "../api/listeningRoom";
-import { spotifyLoginUrl } from "../api/spotify";
+import { spotifyControlsUrl, spotifyLoginUrl } from "../api/spotify";
 import { NowPlayingCard } from "../components/NowPlayingCard";
+import { PlaybackControls } from "../components/PlaybackControls";
 import { useNowPlaying } from "../hooks/useNowPlaying";
+import { usePlaybackControls } from "../hooks/usePlaybackControls";
 import { useSpotifyConnection } from "../hooks/useSpotifyConnection";
 import { ListeningModeSelector } from "../navigation/ListeningModeSelector";
 
@@ -19,6 +21,7 @@ export function ListeningRoomPage() {
     const connected = spotify.connection?.connected === true;
     const mode = connected ? selectedMode : "demo";
     const nowPlaying = useNowPlaying(mode);
+    const controls = usePlaybackControls(nowPlaying.refresh);
 
     async function handleDisconnect() {
         if (await spotify.disconnect()) {
@@ -62,6 +65,30 @@ export function ListeningRoomPage() {
                 loading={nowPlaying.loading}
                 onRefresh={nowPlaying.refresh}
             />
+
+            {mode === "spotify" && (
+                <>
+                    {spotify.connection?.can_control ? (
+                        <PlaybackControls
+                            playing={nowPlaying.playback?.status === "playing"}
+                            disabled={
+                                controls.busy ||
+                                nowPlaying.loading ||
+                                spotify.disconnecting ||
+                                nowPlaying.playback?.status === "disconnected"
+                            }
+                            onCommand={controls.run}
+                        />
+                    ) : (
+                        <p className="room-notice">
+                            <a href={spotifyControlsUrl}>Enable Spotify playback controls</a>
+                        </p>
+                    )}
+                    {controls.error && (
+                        <p className="room-notice" role="alert">{controls.error}</p>
+                    )}
+                </>
+            )}
 
             <div className="room-notice" role="status">
                 {spotify.notice ?? (

@@ -12,7 +12,8 @@ from pydantic import ValidationError
 from app.constants.spotify import (
     SESSION_TTL_SECONDS,
     SPOTIFY_AUTHORIZE_URL,
-    SPOTIFY_SCOPE,
+    SPOTIFY_CONTROL_SCOPE,
+    SPOTIFY_READ_SCOPE,
     SPOTIFY_TOKEN_URL,
     STATE_TTL_SECONDS,
 )
@@ -46,7 +47,7 @@ login_attempts: dict[str, LoginAttempt] = {}
 sessions: dict[str, SpotifySession] = {}
 
 
-def begin_login(previous_state: str | None) -> tuple[str, str]:
+def begin_login(previous_state: str | None, controls: bool = False) -> tuple[str, str]:
     now = time.monotonic()
 
     for state, attempt in list(login_attempts.items()):
@@ -59,11 +60,15 @@ def begin_login(previous_state: str | None) -> tuple[str, str]:
     challenge = base64.urlsafe_b64encode(digest).decode("ascii").rstrip("=")
     login_attempts[state] = LoginAttempt(verifier, now + STATE_TTL_SECONDS)
 
+    scopes = [SPOTIFY_READ_SCOPE]
+    if controls:
+        scopes.append(SPOTIFY_CONTROL_SCOPE)
+
     params = urlencode({
         "client_id": settings.spotify_client_id,
         "response_type": "code",
         "redirect_uri": settings.spotify_redirect_uri,
-        "scope": SPOTIFY_SCOPE,
+        "scope": " ".join(scopes),
         "state": state,
         "code_challenge_method": "S256",
         "code_challenge": challenge,
@@ -143,6 +148,39 @@ def disconnect(session_id: str | None) -> None:
         sessions.pop(session_id, None)
 
 
+def can_control_playback(session_id: str | None) -> bool:
+    session = get_session(session_id)
+    return bool(session and SPOTIFY_CONTROL_SCOPE in (session.token.scope or "").split())
+
+
+async def spotify_request(
+    session_id: str | None,
+    method: str,
+    url: str,
+) -> httpx.Response:
+    access_token = await get_access_token(session_id)
+
+    async with httpx.AsyncClient(timeout=10) as client:
+        response = await client.request(
+            method,
+            url,
+            headers={"Authorization": f"Bearer {access_token}"},
+        )
+        if response.status_code == 401:
+            access_token = await get_access_token(session_id, rejected_token=access_token)
+            response = await client.request(
+                method,
+                url,
+                headers={"Authorization": f"Bearer {access_token}"},
+            )
+
+    if response.status_code == 401:
+        disconnect(session_id)
+        raise SpotifyDisconnected
+
+    return response
+
+
 async def get_access_token(
     session_id: str | None,
     rejected_token: str | None = None,
@@ -180,7 +218,10 @@ async def get_access_token(
             raise SpotifyDisconnected
 
         session.token = token.model_copy(
-            update={"refresh_token": token.refresh_token or refresh_token},
+            update={
+                "refresh_token": token.refresh_token or refresh_token,
+                "scope": token.scope if token.scope is not None else session.token.scope,
+            },
         )
         session.token_expires_at = time.monotonic() + token.expires_in
         return token.access_token

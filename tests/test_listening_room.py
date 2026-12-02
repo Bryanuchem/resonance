@@ -8,6 +8,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from app.constants.spotify import SESSION_COOKIE, SPOTIFY_CONTROL_SCOPE
 from app.core.settings import Settings
 from app.main import app
 from app.schema.spotify import SpotifyToken
@@ -38,6 +39,7 @@ def test_login_reports_missing_configuration(client, monkeypatch):
     assert client.get(f"{AUTH}/status").json() == {
         "configured": False,
         "connected": False,
+        "can_control": False,
     }
     assert client.get(f"{AUTH}/login").status_code == 503
 
@@ -94,6 +96,94 @@ def test_oauth_state_login_and_logout(client, monkeypatch):
 
     assert client.post(f"{AUTH}/logout").status_code == 204
     assert client.get(f"{AUTH}/status").json()["connected"] is False
+
+
+def test_playback_permission_is_only_requested_when_enabled(client, monkeypatch):
+    config = Settings(spotify_client_id="test-client")
+    monkeypatch.setattr("app.api.spotify.settings", config)
+    monkeypatch.setattr(spotify, "settings", config)
+
+    response = client.get(f"{AUTH}/login?controls=true", follow_redirects=False)
+    query = parse_qs(urlsplit(response.headers["location"]).query)
+
+    assert query["scope"][0].split() == [
+        "user-read-currently-playing",
+        SPOTIFY_CONTROL_SCOPE,
+    ]
+
+
+@pytest.fixture
+def control_session(client, monkeypatch):
+    now = time.monotonic()
+    session = spotify.SpotifySession(
+        token=SpotifyToken(
+            access_token="test-access",
+            expires_in=3600,
+            scope=SPOTIFY_CONTROL_SCOPE,
+        ),
+        expires_at=now + 3600,
+        token_expires_at=now + 3600,
+    )
+    monkeypatch.setitem(spotify.sessions, "control-test", session)
+    client.cookies.set(SESSION_COOKIE, "control-test")
+    return session
+
+
+@pytest.mark.parametrize(
+    ("action", "method"),
+    [("play", "PUT"), ("pause", "PUT"), ("next", "POST"), ("previous", "POST")],
+)
+def test_playback_commands_target_spotify_active_device(
+    client, monkeypatch, control_session, action, method,
+):
+    commands = []
+
+    async def send(session_id, verb, url):
+        commands.append((session_id, verb, url))
+        return httpx.Response(204)
+
+    monkeypatch.setattr(listening_room, "spotify_request", send)
+
+    assert client.get(f"{AUTH}/status").json()["can_control"] is True
+    assert client.post(f"/api/listening-room/playback/{action}").status_code == 204
+    assert commands == [
+        ("control-test", method, f"https://api.spotify.com/v1/me/player/{action}"),
+    ]
+
+
+def test_playback_commands_reject_invalid_origin_and_read_only_session(
+    client, monkeypatch, control_session,
+):
+    async def send(*args):
+        pytest.fail("The request must be rejected before calling Spotify.")
+
+    monkeypatch.setattr(listening_room, "spotify_request", send)
+    endpoint = "/api/listening-room/playback/next"
+
+    external = client.post(endpoint, headers={"Origin": "https://example.com"})
+    assert external.status_code == 403
+
+    control_session.token.scope = "user-read-currently-playing"
+    assert client.get(f"{AUTH}/status").json()["can_control"] is False
+    assert client.post(endpoint).status_code == 403
+
+    client.cookies.clear()
+    assert client.post(endpoint).status_code == 401
+
+
+@pytest.mark.parametrize(("spotify_status", "api_status"), [(404, 409), (429, 429)])
+def test_playback_commands_report_device_and_rate_limit_errors(
+    client, monkeypatch, control_session, spotify_status, api_status,
+):
+    async def send(*args):
+        return httpx.Response(spotify_status, headers={"Retry-After": "30"})
+
+    monkeypatch.setattr(listening_room, "spotify_request", send)
+    response = client.post("/api/listening-room/playback/pause")
+
+    assert response.status_code == api_status
+    if spotify_status == 429:
+        assert response.headers["Retry-After"] == "30"
 
 
 def test_expired_token_refresh_preserves_existing_refresh_token(monkeypatch):

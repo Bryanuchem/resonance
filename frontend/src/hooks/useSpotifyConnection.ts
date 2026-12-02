@@ -55,7 +55,11 @@ export function useSpotifyConnection() {
 
         try {
             await disconnectSpotify();
-            setConnection((current) => current && { ...current, connected: false });
+            setConnection((current) => current && {
+                ...current,
+                connected: false,
+                can_control: false,
+            });
             return true;
         } catch {
             setNotice("Could not disconnect Spotify. Try again.");

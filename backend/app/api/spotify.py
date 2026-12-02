@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, HTTPException, Request, Response
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
 from fastapi.responses import RedirectResponse
 
 from app.constants.spotify import (
@@ -15,11 +15,14 @@ from app.service.spotify import (
     SpotifyDisconnected,
     SpotifyUnavailable,
     begin_login,
+    can_control_playback,
     disconnect,
     finish_login,
     get_session,
     take_verifier,
 )
+
+from .dependencies import require_frontend_origin
 
 router = APIRouter(prefix="/auth/spotify", tags=["Spotify"])
 SESSION = Annotated[str | None, Cookie(alias=SESSION_COOKIE)]
@@ -32,15 +35,19 @@ async def spotify_status(response: Response, session_id: SESSION = None) -> Spot
     return SpotifyStatus(
         configured=bool(settings.spotify_client_id),
         connected=get_session(session_id) is not None,
+        can_control=can_control_playback(session_id),
     )
 
 
 @router.get("/login")
-async def spotify_login(state_cookie: STATE = None) -> RedirectResponse:
+async def spotify_login(
+    state_cookie: STATE = None,
+    controls: bool = False,
+) -> RedirectResponse:
     if not settings.spotify_client_id:
         raise HTTPException(status_code=503, detail="Spotify is not configured.")
 
-    state, authorization_url = begin_login(state_cookie)
+    state, authorization_url = begin_login(state_cookie, controls)
     response = RedirectResponse(authorization_url, headers={"Cache-Control": "no-store"})
     response.set_cookie(
         STATE_COOKIE,
@@ -87,12 +94,12 @@ async def spotify_callback(
     return response
 
 
-@router.post("/logout", status_code=204)
-async def spotify_logout(request: Request, session_id: SESSION = None) -> Response:
-    origin = request.headers.get("origin")
-    if origin and origin != settings.frontend_origin:
-        raise HTTPException(status_code=403, detail="Origin is not allowed.")
-
+@router.post(
+    "/logout",
+    status_code=204,
+    dependencies=[Depends(require_frontend_origin)],
+)
+async def spotify_logout(session_id: SESSION = None) -> Response:
     disconnect(session_id)
     response = Response(status_code=204, headers={"Cache-Control": "no-store"})
     response.delete_cookie(SESSION_COOKIE)

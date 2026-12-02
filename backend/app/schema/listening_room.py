@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 ListeningMode = Literal["demo", "spotify"]
+PlaybackAction = Literal["play", "pause", "next", "previous"]
 PlaybackStatus = Literal[
     "playing",
     "paused",

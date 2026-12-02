@@ -1,4 +1,22 @@
 export type ListeningMode = "demo" | "spotify";
+export type PlaybackAction = "play" | "pause" | "next" | "previous";
+
+export async function sendPlaybackCommand(action: PlaybackAction): Promise<void> {
+    const response = await fetch(`/api/listening-room/playback/${action}`, {
+        method: "POST",
+    });
+
+    if (response.ok) {
+        return;
+    }
+
+    const body = await response.json().catch(() => null);
+    const detail = typeof body?.detail === "string"
+        ? body.detail
+        : "Could not confirm the Spotify command.";
+
+    throw new Error(detail);
+}
 
 export type PlaybackStatus =
     | "playing"

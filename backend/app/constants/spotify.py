@@ -1,8 +1,9 @@
 SPOTIFY_AUTHORIZE_URL = "https://accounts.spotify.com/authorize"
 SPOTIFY_TOKEN_URL = "https://accounts.spotify.com/api/token"
-SPOTIFY_NOW_PLAYING_URL = "https://api.spotify.com/v1/me/player/currently-playing"
+SPOTIFY_PLAYER_URL = "https://api.spotify.com/v1/me/player"
 
-SPOTIFY_SCOPE = "user-read-currently-playing"
+SPOTIFY_READ_SCOPE = "user-read-currently-playing"
+SPOTIFY_CONTROL_SCOPE = "user-modify-playback-state"
 STATE_COOKIE = "resonance_spotify_state"
 SESSION_COOKIE = "resonance_spotify_session"
 STATE_TTL_SECONDS = 600
