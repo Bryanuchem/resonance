@@ -1,11 +1,12 @@
 import httpx
 
 from app.constants.spotify import SPOTIFY_PLAYER_URL
-from app.schema.listening_room import NowPlaying, PlaybackAction, Track
+from app.schema.listening_room import NowPlaying, PlaybackCommand, Track
 from app.service.spotify import (
     SpotifyDisconnected,
     SpotifyUnavailable,
     can_control_playback,
+    can_read_playback_state,
     get_session,
     spotify_request,
 )
@@ -15,6 +16,8 @@ PLAYBACK_METHODS = {
     "pause": "PUT",
     "next": "POST",
     "previous": "POST",
+    "seek": "PUT",
+    "volume": "PUT",
 }
 
 
@@ -34,6 +37,9 @@ def demo_now_playing() -> NowPlaying:
     return NowPlaying(
         mode="demo",
         status="playing",
+        progress_ms=47_000,
+        duration_ms=213_000,
+        volume_percent=65,
         track=Track(
             title="After the Rain",
             artist="The Lantern Hours",
@@ -43,6 +49,9 @@ def demo_now_playing() -> NowPlaying:
 
 
 async def fetch_playback(session_id: str | None) -> httpx.Response:
+    if can_read_playback_state(session_id):
+        return await spotify_request(session_id, "GET", SPOTIFY_PLAYER_URL)
+
     return await spotify_request(
         session_id,
         "GET",
@@ -57,18 +66,24 @@ def get_retry_after(response: httpx.Response) -> int:
         return 30
 
 
-async def control_playback(session_id: str | None, action: PlaybackAction) -> None:
+async def control_playback(
+    session_id: str | None,
+    action: PlaybackCommand,
+    params: dict[str, int] | None = None,
+) -> None:
     if not get_session(session_id):
         raise PlaybackCommandError(401, "Connect Spotify to control playback.")
 
     if not can_control_playback(session_id):
         raise PlaybackCommandError(403, "Enable Spotify controls to grant playback access.")
 
+    url = str(httpx.URL(f"{SPOTIFY_PLAYER_URL}/{action}", params=params))
+
     try:
         response = await spotify_request(
             session_id,
             PLAYBACK_METHODS[action],
-            f"{SPOTIFY_PLAYER_URL}/{action}",
+            url,
         )
     except SpotifyDisconnected:
         raise PlaybackCommandError(401, "Reconnect Spotify to control playback.") from None
@@ -119,12 +134,17 @@ def parse_playback(response: httpx.Response) -> NowPlaying:
     response.raise_for_status()
     playback = response.json()
     item = playback.get("item")
+    device = playback.get("device") or {}
+    volume = None
+    if device.get("supports_volume") is not False and device.get("is_active") is not False:
+        volume = device.get("volume_percent")
 
     if not item or playback.get("currently_playing_type") != "track":
         return NowPlaying(
             mode="spotify",
             status="idle",
             message="Start a track on a Spotify device to see it here.",
+            volume_percent=volume,
         )
 
     album = item.get("album") or {}
@@ -135,6 +155,9 @@ def parse_playback(response: httpx.Response) -> NowPlaying:
     return NowPlaying(
         mode="spotify",
         status="playing" if playback.get("is_playing") else "paused",
+        progress_ms=playback.get("progress_ms"),
+        duration_ms=item.get("duration_ms"),
+        volume_percent=volume,
         track=Track(
             title=item["name"],
             artist=artists or "Unknown artist",

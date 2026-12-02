@@ -13,6 +13,7 @@ from app.constants.spotify import (
     SESSION_TTL_SECONDS,
     SPOTIFY_AUTHORIZE_URL,
     SPOTIFY_CONTROL_SCOPE,
+    SPOTIFY_PLAYBACK_STATE_SCOPE,
     SPOTIFY_READ_SCOPE,
     SPOTIFY_TOKEN_URL,
     STATE_TTL_SECONDS,
@@ -62,7 +63,7 @@ def begin_login(previous_state: str | None, controls: bool = False) -> tuple[str
 
     scopes = [SPOTIFY_READ_SCOPE]
     if controls:
-        scopes.append(SPOTIFY_CONTROL_SCOPE)
+        scopes.extend([SPOTIFY_CONTROL_SCOPE, SPOTIFY_PLAYBACK_STATE_SCOPE])
 
     params = urlencode({
         "client_id": settings.spotify_client_id,
@@ -148,9 +149,17 @@ def disconnect(session_id: str | None) -> None:
         sessions.pop(session_id, None)
 
 
-def can_control_playback(session_id: str | None) -> bool:
+def has_scope(session_id: str | None, scope: str) -> bool:
     session = get_session(session_id)
-    return bool(session and SPOTIFY_CONTROL_SCOPE in (session.token.scope or "").split())
+    return bool(session and scope in (session.token.scope or "").split())
+
+
+def can_control_playback(session_id: str | None) -> bool:
+    return has_scope(session_id, SPOTIFY_CONTROL_SCOPE)
+
+
+def can_read_playback_state(session_id: str | None) -> bool:
+    return has_scope(session_id, SPOTIFY_PLAYBACK_STATE_SCOPE)
 
 
 async def spotify_request(

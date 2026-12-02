@@ -12,6 +12,7 @@ interface PlaybackRequest {
     mode: ListeningMode;
     playback: NowPlaying | null;
     error: string | null;
+    observedAt: number;
 }
 
 export function useNowPlaying(mode: ListeningMode) {
@@ -34,7 +35,7 @@ export function useNowPlaying(mode: ListeningMode) {
                 }
 
                 if (!controller.signal.aborted) {
-                    setRequest({ mode, playback, error: null });
+                    setRequest({ mode, playback, error: null, observedAt: performance.now() });
                 }
             } catch {
                 if (!controller.signal.aborted) {
@@ -42,6 +43,7 @@ export function useNowPlaying(mode: ListeningMode) {
                         mode,
                         playback: null,
                         error: "The Listening Room is unavailable. Try again in a moment.",
+                        observedAt: performance.now(),
                     });
                 }
             } finally {
@@ -61,8 +63,11 @@ export function useNowPlaying(mode: ListeningMode) {
 
     const current = request?.mode === mode ? request : null;
 
-    function refresh() {
-        setRequest(null);
+    function refresh(keepPlayback = false) {
+        if (!keepPlayback) {
+            setRequest(null);
+        }
+
         setAttempt((previous) => previous + 1);
     }
 
@@ -70,6 +75,7 @@ export function useNowPlaying(mode: ListeningMode) {
         playback: current?.playback ?? null,
         error: current?.error ?? null,
         loading: current === null,
+        observedAt: current?.observedAt ?? 0,
         refresh,
     };
 }

@@ -8,7 +8,11 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app.constants.spotify import SESSION_COOKIE, SPOTIFY_CONTROL_SCOPE
+from app.constants.spotify import (
+    SESSION_COOKIE,
+    SPOTIFY_CONTROL_SCOPE,
+    SPOTIFY_PLAYBACK_STATE_SCOPE,
+)
 from app.core.settings import Settings
 from app.main import app
 from app.schema.spotify import SpotifyToken
@@ -30,6 +34,9 @@ def test_demo_works_without_a_spotify_session(client):
     assert response.status_code == 200
     assert response.json()["mode"] == "demo"
     assert response.json()["track"]["title"] == "After the Rain"
+    assert response.json()["progress_ms"] == 47_000
+    assert response.json()["duration_ms"] == 213_000
+    assert response.json()["volume_percent"] == 65
     assert client.get(f"{PLAYER}?mode=spotify").json()["status"] == "disconnected"
 
 
@@ -40,6 +47,7 @@ def test_login_reports_missing_configuration(client, monkeypatch):
         "configured": False,
         "connected": False,
         "can_control": False,
+        "can_read_playback": False,
     }
     assert client.get(f"{AUTH}/login").status_code == 503
 
@@ -109,6 +117,7 @@ def test_playback_permission_is_only_requested_when_enabled(client, monkeypatch)
     assert query["scope"][0].split() == [
         "user-read-currently-playing",
         SPOTIFY_CONTROL_SCOPE,
+        SPOTIFY_PLAYBACK_STATE_SCOPE,
     ]
 
 
@@ -149,6 +158,71 @@ def test_playback_commands_target_spotify_active_device(
     assert commands == [
         ("control-test", method, f"https://api.spotify.com/v1/me/player/{action}"),
     ]
+
+
+@pytest.mark.parametrize(
+    ("action", "params"),
+    [
+        ("seek", {"position_ms": 0}),
+        ("seek", {"position_ms": 47_000}),
+        ("volume", {"volume_percent": 0}),
+        ("volume", {"volume_percent": 100}),
+    ],
+)
+def test_seek_and_volume_send_spotify_query_parameters(
+    client, monkeypatch, control_session, action, params,
+):
+    commands = []
+
+    async def send(session_id, method, url):
+        commands.append((session_id, method, httpx.URL(url)))
+        return httpx.Response(204)
+
+    monkeypatch.setattr(listening_room, "spotify_request", send)
+    response = client.post(f"/api/listening-room/playback/{action}", params=params)
+
+    assert response.status_code == 204
+    assert commands == [
+        ("control-test", "PUT", httpx.URL(
+            f"https://api.spotify.com/v1/me/player/{action}",
+            params=params,
+        )),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("action", "params"),
+    [
+        ("seek", {}),
+        ("seek", {"position_ms": -1}),
+        ("seek", {"position_ms": "1.5"}),
+        ("volume", {}),
+        ("volume", {"volume_percent": -1}),
+        ("volume", {"volume_percent": 101}),
+    ],
+)
+def test_seek_and_volume_reject_invalid_parameters(
+    client, monkeypatch, control_session, action, params,
+):
+    async def send(*args):
+        pytest.fail("Invalid slider values must never be sent to Spotify.")
+
+    monkeypatch.setattr(listening_room, "spotify_request", send)
+    response = client.post(f"/api/listening-room/playback/{action}", params=params)
+
+    assert response.status_code == 422
+
+
+def test_volume_cannot_bypass_origin_or_write_scope(client, monkeypatch, control_session):
+    async def send(*args):
+        pytest.fail("This request must never reach Spotify.")
+
+    monkeypatch.setattr(listening_room, "spotify_request", send)
+    endpoint = "/api/listening-room/playback/volume?volume_percent=50"
+
+    assert client.post(endpoint, headers={"Origin": "https://example.com"}).status_code == 403
+    control_session.token.scope = SPOTIFY_PLAYBACK_STATE_SCOPE
+    assert client.post(endpoint).status_code == 403
 
 
 def test_playback_commands_reject_invalid_origin_and_read_only_session(
@@ -254,3 +328,60 @@ def test_spotify_maps_a_paused_track(client, monkeypatch):
 
     assert data["status"] == "paused"
     assert data["track"]["title"] == "A Test Track"
+
+
+@pytest.mark.parametrize(
+    ("scope", "suffix", "device", "expected_volume"),
+    [
+        (SPOTIFY_CONTROL_SCOPE, "/currently-playing", None, None),
+        (SPOTIFY_PLAYBACK_STATE_SCOPE, "", {"supports_volume": True, "volume_percent": 0}, 0),
+        (SPOTIFY_PLAYBACK_STATE_SCOPE, "", {"supports_volume": False, "volume_percent": 65}, None),
+        (SPOTIFY_PLAYBACK_STATE_SCOPE, "", None, None),
+    ],
+)
+def test_player_state_preserves_track_timing_and_respects_device_volume_support(
+    client, monkeypatch, control_session, scope, suffix, device, expected_volume,
+):
+    control_session.token.scope = scope
+    requests = []
+
+    async def send(session_id, method, url):
+        requests.append((session_id, method, url))
+        return httpx.Response(
+            200,
+            request=httpx.Request(method, url),
+            json={
+                "currently_playing_type": "track",
+                "is_playing": True,
+                "device": device,
+                "progress_ms": 23_000,
+                "item": {"name": "A Test Track", "duration_ms": 200_000},
+            },
+        )
+
+    monkeypatch.setattr(listening_room, "spotify_request", send)
+    status = client.get(f"{AUTH}/status").json()
+    data = client.get(f"{PLAYER}?mode=spotify").json()
+
+    assert status["can_read_playback"] is (scope == SPOTIFY_PLAYBACK_STATE_SCOPE)
+    assert requests == [("control-test", "GET", f"https://api.spotify.com/v1/me/player{suffix}")]
+    assert data["progress_ms"] == 23_000
+    assert data["duration_ms"] == 200_000
+    assert data["volume_percent"] == expected_volume
+
+
+def test_full_player_state_with_no_active_playback_has_no_slider_values(
+    client, monkeypatch, control_session,
+):
+    control_session.token.scope = SPOTIFY_PLAYBACK_STATE_SCOPE
+
+    async def send(*args):
+        return httpx.Response(204)
+
+    monkeypatch.setattr(listening_room, "spotify_request", send)
+    data = client.get(f"{PLAYER}?mode=spotify").json()
+
+    assert data["status"] == "idle"
+    assert data["progress_ms"] is None
+    assert data["duration_ms"] is None
+    assert data["volume_percent"] is None

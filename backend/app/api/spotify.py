@@ -16,6 +16,7 @@ from app.service.spotify import (
     SpotifyUnavailable,
     begin_login,
     can_control_playback,
+    can_read_playback_state,
     disconnect,
     finish_login,
     get_session,
@@ -36,6 +37,7 @@ async def spotify_status(response: Response, session_id: SESSION = None) -> Spot
         configured=bool(settings.spotify_client_id),
         connected=get_session(session_id) is not None,
         can_control=can_control_playback(session_id),
+        can_read_playback=can_read_playback_state(session_id),
     )
 
 

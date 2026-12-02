@@ -4,6 +4,7 @@ from pydantic import BaseModel
 
 ListeningMode = Literal["demo", "spotify"]
 PlaybackAction = Literal["play", "pause", "next", "previous"]
+PlaybackCommand = PlaybackAction | Literal["seek", "volume"]
 PlaybackStatus = Literal[
     "playing",
     "paused",
@@ -27,3 +28,6 @@ class NowPlaying(BaseModel):
     track: Track | None = None
     message: str | None = None
     retry_after_seconds: int | None = None
+    progress_ms: int | None = None
+    duration_ms: int | None = None
+    volume_percent: int | None = None

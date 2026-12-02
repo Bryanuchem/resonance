@@ -30,7 +30,7 @@ Open [the app](http://127.0.0.1:5173) or [the API docs](http://127.0.0.1:8000/do
 
 Spotify development mode requires Premium for the app owner and limits which accounts can use the app. See [Spotify's development mode guide](https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide).
 
-Initial Spotify sign-in requests current playback access. In Spotify mode, choose **Enable Spotify playback controls** to grant the additional permission for Play, Pause, Previous, and Next. Commands target the active Spotify device and require Premium. Start playback in Spotify first if there is no active device.
+Initial Spotify sign-in requests current playback access. In Spotify mode, choose **Enable Spotify playback controls** for Play, Pause, Previous, Next, and seeking. Resonance also requests playback state to show the active device’s volume when Spotify exposes it. Existing connections can add that permission through **Enable Spotify device volume**. Commands target the active Spotify device and require Premium. Start playback in Spotify first if there is no active device.
 
 Tokens live in the local backend process, and playback responses are transient. **Disconnect Spotify** clears the local session. Restarting the backend also clears it. Demo mode works with the client ID blank and uses fictional metadata.
 
@@ -44,6 +44,6 @@ From the root, run `.\.venv\Scripts\python -m pytest` and `npm --prefix frontend
 
 ## Roadmap
 
-The Listening Room provides a now-playing view and optional playback controls. Later modules cover listening history, playlist editing, music relationships, historical statistics, and a standalone local Arcade.
+The Listening Room has Cinema, Vinyl, Minimal, Ambient, and Desktop views. **Fullscreen cover** shows only the album art. Press Escape to return. Demo mode includes a simulated seek bar and volume slider. The room navigation also includes shells for Time Capsule, Playlist Studio, Music Universe, Observatory, and Arcade.
 
 See the [architecture notes](docs/architecture/README.md) and [contribution guide](CONTRIBUTING.md).

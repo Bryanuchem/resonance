@@ -59,6 +59,7 @@ export function useSpotifyConnection() {
                 ...current,
                 connected: false,
                 can_control: false,
+                can_read_playback: false,
             });
             return true;
         } catch {

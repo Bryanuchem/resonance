@@ -5,6 +5,7 @@ export interface SpotifyConnection {
     configured: boolean;
     connected: boolean;
     can_control: boolean;
+    can_read_playback: boolean;
 }
 
 export async function fetchSpotifyConnection(

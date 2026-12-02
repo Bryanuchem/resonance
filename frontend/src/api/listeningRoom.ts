@@ -1,8 +1,19 @@
 export type ListeningMode = "demo" | "spotify";
-export type PlaybackAction = "play" | "pause" | "next" | "previous";
+export type PlaybackAction =
+    | { type: "play" | "pause" | "next" | "previous" }
+    | { type: "seek"; positionMs: number }
+    | { type: "volume"; percent: number };
 
 export async function sendPlaybackCommand(action: PlaybackAction): Promise<void> {
-    const response = await fetch(`/api/listening-room/playback/${action}`, {
+    const params = new URLSearchParams();
+    if (action.type === "seek") {
+        params.set("position_ms", String(action.positionMs));
+    } else if (action.type === "volume") {
+        params.set("volume_percent", String(action.percent));
+    }
+
+    const query = params.size ? `?${params}` : "";
+    const response = await fetch(`/api/listening-room/playback/${action.type}${query}`, {
         method: "POST",
     });
 
@@ -38,6 +49,9 @@ export interface NowPlaying {
     status: PlaybackStatus;
     track: Track | null;
     message: string | null;
+    progress_ms?: number | null;
+    duration_ms?: number | null;
+    volume_percent?: number | null;
     retry_after_seconds?: number | null;
 }
 

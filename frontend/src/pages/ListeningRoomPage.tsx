@@ -1,38 +1,83 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { ListeningMode } from "../api/listeningRoom";
 import { spotifyControlsUrl, spotifyLoginUrl } from "../api/spotify";
 import { NowPlayingCard } from "../components/NowPlayingCard";
 import { PlaybackControls } from "../components/PlaybackControls";
+import { PlaybackSliders } from "../components/PlaybackSliders";
 import { useNowPlaying } from "../hooks/useNowPlaying";
 import { usePlaybackControls } from "../hooks/usePlaybackControls";
 import { useSpotifyConnection } from "../hooks/useSpotifyConnection";
 import { ListeningModeSelector } from "../navigation/ListeningModeSelector";
+import {
+    listeningViews,
+    ListeningViewSelector,
+    type ListeningView,
+} from "../navigation/ListeningViewSelector";
+import { readPreference, savePreference } from "../utils/preferences";
 
 import "./listeningRoom.css";
+
+const sourcePreference = "resonance.listening-source";
+const viewPreference = "resonance.listening-view";
 
 export function ListeningRoomPage() {
     const [selectedMode, setSelectedMode] = useState<ListeningMode>(() => {
         const params = new URLSearchParams(window.location.search);
 
-        return params.get("spotify") === "connected" ? "spotify" : "demo";
+        if (params.get("spotify") === "connected") {
+            return "spotify";
+        }
+
+        return readPreference(sourcePreference) === "spotify" ? "spotify" : "demo";
     });
+    const [view, setView] = useState<ListeningView>(() => {
+        const saved = readPreference(viewPreference);
+        return listeningViews.find((candidate) => candidate.id === saved)?.id ?? "cinema";
+    });
+    const [demoPosition, setDemoPosition] = useState<number | null>(null);
+    const [demoVolume, setDemoVolume] = useState<number | null>(null);
     const spotify = useSpotifyConnection();
     const connected = spotify.connection?.connected === true;
     const mode = connected ? selectedMode : "demo";
     const nowPlaying = useNowPlaying(mode);
-    const controls = usePlaybackControls(nowPlaying.refresh);
+    const controls = usePlaybackControls(() => nowPlaying.refresh(true));
+    const canControl = spotify.connection?.can_control === true;
+    const controlsDisabled =
+        controls.busy ||
+        nowPlaying.loading ||
+        spotify.disconnecting ||
+        nowPlaying.playback?.status === "disconnected";
+    const playback = mode === "demo" && nowPlaying.playback
+        ? {
+            ...nowPlaying.playback,
+            progress_ms: demoPosition ?? nowPlaying.playback.progress_ms,
+            volume_percent: demoVolume ?? nowPlaying.playback.volume_percent,
+        }
+        : nowPlaying.playback;
+
+    useEffect(() => {
+        if (connected) {
+            savePreference(sourcePreference, selectedMode);
+        }
+    }, [connected, selectedMode]);
+
+    function changeView(nextView: ListeningView) {
+        setView(nextView);
+        savePreference(viewPreference, nextView);
+    }
 
     async function handleDisconnect() {
         if (await spotify.disconnect()) {
             setSelectedMode("demo");
+            savePreference(sourcePreference, "demo");
         }
     }
 
     return (
-        <main className="listening-room">
-            <header className="room-header">
-                <p className="wordmark">Resonance</p>
+        <div className="room-content listening-room" data-view={view}>
+            <header className="room-heading">
+                <h1>Listening Room</h1>
                 {connected ? (
                     <button
                         className="connection-action"
@@ -49,8 +94,8 @@ export function ListeningRoomPage() {
                 )}
             </header>
 
-            <div className="room-title">
-                <h1>Listening Room</h1>
+            <div className="listening-toolbar">
+                <ListeningViewSelector view={view} onChange={changeView} />
                 <ListeningModeSelector
                     mode={mode}
                     spotifyAvailable={connected}
@@ -60,35 +105,49 @@ export function ListeningRoomPage() {
 
             <NowPlayingCard
                 mode={mode}
-                playback={nowPlaying.playback}
+                playback={playback}
                 error={nowPlaying.error}
                 loading={nowPlaying.loading}
                 onRefresh={nowPlaying.refresh}
-            />
-
-            {mode === "spotify" && (
-                <>
-                    {spotify.connection?.can_control ? (
-                        <PlaybackControls
-                            playing={nowPlaying.playback?.status === "playing"}
-                            disabled={
-                                controls.busy ||
-                                nowPlaying.loading ||
-                                spotify.disconnecting ||
-                                nowPlaying.playback?.status === "disconnected"
-                            }
-                            onCommand={controls.run}
-                        />
-                    ) : (
-                        <p className="room-notice">
-                            <a href={spotifyControlsUrl}>Enable Spotify playback controls</a>
-                        </p>
-                    )}
-                    {controls.error && (
-                        <p className="room-notice" role="alert">{controls.error}</p>
-                    )}
-                </>
-            )}
+            >
+                {playback && (
+                    <PlaybackSliders
+                        key={mode}
+                        playback={playback}
+                        observedAt={nowPlaying.observedAt}
+                        disabled={mode === "spotify" && (controlsDisabled || !canControl)}
+                        onSeek={mode === "demo"
+                            ? setDemoPosition
+                            : (positionMs) => void controls.run({ type: "seek", positionMs })}
+                        onVolume={mode === "demo"
+                            ? setDemoVolume
+                            : (percent) => void controls.run({ type: "volume", percent })}
+                    />
+                )}
+                {mode === "spotify" && (
+                    <>
+                        {canControl && (
+                            <PlaybackControls
+                                playing={nowPlaying.playback?.status === "playing"}
+                                disabled={controlsDisabled}
+                                onCommand={controls.run}
+                            />
+                        )}
+                        {(!canControl || !spotify.connection?.can_read_playback) && (
+                            <p className="room-notice">
+                                <a href={spotifyControlsUrl}>
+                                    {canControl
+                                        ? "Enable Spotify device volume"
+                                        : "Enable Spotify playback controls"}
+                                </a>
+                            </p>
+                        )}
+                        {controls.error && (
+                            <p className="room-notice" role="alert">{controls.error}</p>
+                        )}
+                    </>
+                )}
+            </NowPlayingCard>
 
             <div className="room-notice" role="status">
                 {spotify.notice ?? (
@@ -97,6 +156,6 @@ export function ListeningRoomPage() {
                         : null
                 )}
             </div>
-        </main>
+        </div>
     );
 }
