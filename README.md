@@ -67,6 +67,10 @@ Open **Time Capsule** to see **On This Day**, then explore the full listening ti
 
 See the [Time Capsule setup and import guide](docs/architecture/time-capsule.md) for the daily schedule and export downloader.
 
-Playlist Studio, Music Universe, Observatory, and Arcade are room shells.
+## Observatory
+
+Search for one artist or compare several using monthly trends and top songs and albums. Listening dates and first release year are independent filters. Observatory uses a local ListenBrainz community-listen index. See the [Observatory data setup](docs/architecture/observatory.md).
+
+Playlist Studio, Music Universe, and Arcade are room shells.
 
 See the [architecture notes](docs/architecture/README.md) and [contribution guide](CONTRIBUTING.md).

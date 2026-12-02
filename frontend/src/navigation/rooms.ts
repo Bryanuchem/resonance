@@ -12,7 +12,7 @@ export const timeCapsule = {
     description: "Explore your listening history, rediscover old favourites, and see how your taste changes over time.",
 };
 
-export const futureRooms = [
+const [playlistStudio, musicUniverse, arcade] = [
     {
         path: "/playlist-studio",
         name: "Playlist Studio",
@@ -26,12 +26,6 @@ export const futureRooms = [
         description: "Follow the relationships between artists, recordings, releases, and collaborators.",
     },
     {
-        path: "/observatory",
-        name: "Observatory",
-        symbol: "⌁",
-        description: "Compare historical music statistics and see where each metric comes from.",
-    },
-    {
         path: "/arcade",
         name: "Arcade",
         symbol: "◇",
@@ -39,4 +33,12 @@ export const futureRooms = [
     },
 ] as const;
 
-export const rooms = [listeningRoom, timeCapsule, ...futureRooms];
+export const observatory = {
+    path: "/observatory",
+    name: "Observatory",
+    symbol: "⌁",
+    description: "Compare historical music statistics and see where each metric comes from.",
+};
+
+export const futureRooms = [playlistStudio, musicUniverse, arcade];
+export const rooms = [listeningRoom, timeCapsule, playlistStudio, musicUniverse, observatory, arcade];

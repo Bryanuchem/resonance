@@ -1,8 +1,14 @@
+import { lazy, Suspense } from "react";
+
 import { RoomShell } from "../components/RoomShell";
-import { futureRooms, listeningRoom, timeCapsule } from "../navigation/rooms";
+import { futureRooms, listeningRoom, observatory, timeCapsule } from "../navigation/rooms";
 import { ListeningRoomPage } from "../pages/ListeningRoomPage";
 import { RoomPreviewPage } from "../pages/RoomPreviewPage";
 import { TimeCapsulePage } from "../pages/TimeCapsulePage";
+
+const ObservatoryPage = lazy(async () => ({
+    default: (await import("../pages/ObservatoryPage")).ObservatoryPage,
+}));
 
 export function AppRoutes() {
     const path = window.location.pathname.replace(/\/+$/, "") || "/";
@@ -18,6 +24,12 @@ export function AppRoutes() {
         page = <ListeningRoomPage />;
     } else if (path === timeCapsule.path) {
         page = <TimeCapsulePage />;
+    } else if (path === observatory.path) {
+        page = (
+            <Suspense fallback={<p className="room-content" role="status">Loading Observatory…</p>}>
+                <ObservatoryPage />
+            </Suspense>
+        );
     } else if (room) {
         page = <RoomPreviewPage {...room} />;
     }
