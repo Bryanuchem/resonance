@@ -2,7 +2,7 @@
 
 import json
 import time
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 
@@ -27,15 +27,27 @@ class MusicBrainzCatalog:
             request = Request(url, headers={
                 "User-Agent": "Resonance/0.1 (https://github.com/Bryanuchem/resonance)",
             })
-            try:
-                with urlopen(request, timeout=20) as response:
-                    self.cache[key] = json.load(response)
-            except HTTPError as error:
-                if error.code != 404:
-                    raise
-                self.cache[key] = {}
-            finally:
-                self.save()
+            for attempt in range(4):
+                try:
+                    with urlopen(request, timeout=20) as response:
+                        self.cache[key] = json.load(response)
+                    break
+                except HTTPError as error:
+                    if error.code == 404:
+                        self.cache[key] = {}
+                        break
+                    if error.code not in {429, 502, 503, 504} or attempt == 3:
+                        raise
+                    retry_after = error.headers.get("Retry-After", "")
+                    delay = int(retry_after) if retry_after.isdecimal() else 2 ** (attempt + 1)
+                    time.sleep(max(1.1, min(delay, 60)))
+                except (URLError, TimeoutError):
+                    if attempt == 3:
+                        raise
+                    time.sleep(2 ** (attempt + 1))
+                finally:
+                    self.last_request = time.monotonic()
+            self.save()
         return self.cache[key]
 
     def save(self):
