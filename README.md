@@ -1,6 +1,6 @@
 # Resonance
 
-Resonance is a local-first music companion for listening, playlist curation, and exploring music data. Its first Listening Room slice shows a fictional track in Demo mode and can display the current track from a connected Spotify account.
+Resonance is a local-first music companion for listening, playlist curation, and exploring music data. The Listening Room includes a credential-free Demo and a Spotify player for your active Spotify device.
 
 ## Run locally
 
@@ -30,7 +30,7 @@ Open [the app](http://127.0.0.1:5173) or [the API docs](http://127.0.0.1:8000/do
 
 Spotify development mode requires Premium for the app owner and limits which accounts can use the app. See [Spotify's development mode guide](https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide).
 
-**Connect Spotify** requests current playback, active device state, and playback controls in one consent screen. These permissions let Resonance display the current track and device volume and send playback commands. Existing connections with limited permissions can enable controls or device volume from the Listening Room. Commands target the active Spotify device and require Premium. Start playback in Spotify first if there is no active device.
+**Connect Spotify** requests playback, device control, playlists, liked tracks, and recent plays in one consent screen. Older sessions can use the same connection flow to grant the expanded permissions. Commands require an eligible active device. Start playback in Spotify if there is no active device.
 
 On systems with an OS credential store, Resonance can restore the latest local Spotify session after a backend restart for up to 24 hours from sign-in. It refreshes Spotify access tokens during that window. **Disconnect Spotify** removes the saved session. Without a credential store, the session lasts until the backend stops. Demo mode works with the client ID blank and uses fictional metadata.
 
@@ -40,10 +40,27 @@ Run `docker compose up --build` from the root. The app and API use ports 5173 an
 
 ## Checks
 
-From the root, run `.\.venv\Scripts\python -m pytest` and `npm --prefix frontend run build`.
+Run the backend and frontend checks from the repository root:
+
+```powershell
+.\.venv\Scripts\python -m pytest
+npm --prefix frontend test
+npm --prefix frontend run build
+cd frontend
+npx playwright install chromium
+npm run test:browser
+```
 
 ## Roadmap
 
-The Listening Room has Cinema, Vinyl, Minimal, Ambient, and Desktop views. **Fullscreen cover** shows only the album art. Press Escape to return. Demo mode includes a simulated seek bar and volume slider. The room navigation also includes shells for Time Capsule, Playlist Studio, Music Universe, Observatory, and Arcade.
+The Listening Room has Cinema, Vinyl, Minimal, Ambient, Desktop, and fullscreen cover views. Fullscreen keeps the artist and track title visible and reveals the controls when you move the pointer. Move to the top center for the exit button or press Escape.
+
+Open **Music, queue & devices** to search Spotify, browse playlists, liked tracks, and recent plays, or choose an available device. Enable **Spotify DJ session** in the drawer if Spotify does not identify the context as DJ. Queue actions are hidden during DJ sessions. Press Previous once to restart the track or twice quickly to go back, where Spotify permits those actions.
+
+Shortcuts include **J** for rewind, **K** for play or pause, **L** for next, **+** and **−** for volume, **M** for mute, and **F** for fullscreen. Demo lets you select fictional tracks and try the seek and volume controls.
+
+[Demo video](docs/devlog/listening-room/demo.mp4) · [Preview GIF](docs/devlog/listening-room/preview.gif) · [Development log](docs/devlog/2026-12-02-listening-room.md)
+
+Time Capsule, Playlist Studio, Music Universe, Observatory, and Arcade are room shells.
 
 See the [architecture notes](docs/architecture/README.md) and [contribution guide](CONTRIBUTING.md).
