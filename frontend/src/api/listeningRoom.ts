@@ -39,6 +39,7 @@ export type PlaybackStatus =
 export interface Track {
     title: string;
     artist: string;
+    artists?: string[];
     album: string;
     artwork_url: string | null;
     spotify_url: string | null;

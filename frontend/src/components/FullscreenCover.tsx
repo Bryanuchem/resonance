@@ -8,13 +8,33 @@ import "./fullscreenCover.css";
 interface FullscreenCoverProps {
     title: string;
     artist: string;
+    artists?: string[];
     album: string;
     url: string | null;
     demo: boolean;
     controls: ReactNode;
 }
 
-export function FullscreenCover({ title, artist, album, url, demo, controls }: FullscreenCoverProps) {
+export function FullscreenCover({
+    title,
+    artist,
+    artists,
+    album,
+    url,
+    demo,
+    controls,
+}: FullscreenCoverProps) {
+    const [leadArtist = artist, ...featuredArtists] = artists ?? [];
+    const credit = featuredArtists.length
+        ? `${leadArtist} ft ${featuredArtists.join(" & ")}`
+        : leadArtist;
+    const song = title.replace(/\s*\((?:feat\.?|ft\.?)\s+([^)]+)\)/gi, (original, names: string) => {
+        const creditedNames = featuredArtists.map((name) => name.toLowerCase());
+        const creditText = names.toLowerCase();
+        return creditedNames.length && creditedNames.every((name) => creditText.includes(name))
+            ? ""
+            : original;
+    });
     const trigger = useRef<HTMLButtonElement>(null);
     const dialog = useRef<HTMLDialogElement>(null);
     const stage = useRef<HTMLDivElement>(null);
@@ -104,8 +124,8 @@ export function FullscreenCover({ title, artist, album, url, demo, controls }: F
                     {open && (
                         <div className="cover-footer">
                             <div className="cover-controls">{controls}</div>
-                            <p className="cover-track-title" title={`${title} · ${artist}`}>
-                                {title} <span>· {artist}</span>
+                            <p className="cover-track-title" title={`${credit} - ${song}`}>
+                                {credit} <span>- {song}</span>
                             </p>
                         </div>
                     )}

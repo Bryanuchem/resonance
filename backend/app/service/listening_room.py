@@ -43,6 +43,7 @@ def demo_now_playing() -> NowPlaying:
         track=Track(
             title="After the Rain",
             artist="The Lantern Hours",
+            artists=["The Lantern Hours"],
             album="Blue Windows",
         ),
     )
@@ -149,9 +150,9 @@ def parse_playback(response: httpx.Response) -> NowPlaying:
 
     album = item.get("album") or {}
     images = album.get("images") or []
-    artists = ", ".join(
+    artists = [
         artist["name"] for artist in item.get("artists", []) if artist.get("name")
-    )
+    ]
     return NowPlaying(
         mode="spotify",
         status="playing" if playback.get("is_playing") else "paused",
@@ -160,7 +161,8 @@ def parse_playback(response: httpx.Response) -> NowPlaying:
         volume_percent=volume,
         track=Track(
             title=item["name"],
-            artist=artists or "Unknown artist",
+            artist=", ".join(artists) or "Unknown artist",
+            artists=artists,
             album=album.get("name") or "Unknown album",
             artwork_url=images[0].get("url") if images else None,
             spotify_url=(item.get("external_urls") or {}).get("spotify"),

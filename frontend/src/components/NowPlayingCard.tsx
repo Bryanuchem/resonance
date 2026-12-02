@@ -54,6 +54,7 @@ export function NowPlayingCard({
                 <FullscreenCover
                     title={track.title}
                     artist={track.artist}
+                    artists={track.artists}
                     album={track.album}
                     url={track.artwork_url}
                     demo={mode === "demo"}

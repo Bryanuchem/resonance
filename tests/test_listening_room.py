@@ -318,7 +318,7 @@ def test_spotify_maps_a_paused_track(client, monkeypatch):
                 "is_playing": False,
                 "item": {
                     "name": "A Test Track",
-                    "artists": [{"name": "A Test Artist"}],
+                    "artists": [{"name": "A Test Artist"}, {"name": "Guest, Jr."}],
                     "album": {"name": "A Test Album"},
                 },
             },
@@ -329,6 +329,7 @@ def test_spotify_maps_a_paused_track(client, monkeypatch):
 
     assert data["status"] == "paused"
     assert data["track"]["title"] == "A Test Track"
+    assert data["track"]["artists"] == ["A Test Artist", "Guest, Jr."]
 
 
 @pytest.mark.parametrize(
