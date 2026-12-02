@@ -49,7 +49,8 @@ export function NowPlayingCard({
             </div>
             {(track.artwork_url || mode === "demo") && (
                 <FullscreenCover
-                    title={track.album}
+                    title={track.title}
+                    album={track.album}
                     url={track.artwork_url}
                     demo={mode === "demo"}
                 />

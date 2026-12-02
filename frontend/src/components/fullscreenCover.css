@@ -31,6 +31,32 @@ body:has(.cover-dialog[open]) {
     box-shadow: 0 1.7rem 4rem #100c1666, 0 0.35rem 0.9rem #0b090f40;
 }
 
+.cover-track-title {
+    position: absolute;
+    z-index: 2;
+    inset: auto max(1.25rem, 5vw) max(1rem, 4dvh);
+    margin: 0;
+    color: #f6f2ed;
+    font-size: clamp(0.95rem, 2vw, 1.6rem);
+    font-weight: 600;
+    text-align: center;
+    text-wrap: balance;
+    text-shadow: 0 2px 12px #0b090f;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.cover-stage[data-show-title="true"] .cover-track-title,
+.cover-stage:has(.cover-close:focus-visible) .cover-track-title {
+    opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .cover-track-title {
+        transition: opacity 180ms ease;
+    }
+}
+
 .cover-close {
     position: absolute;
     z-index: 2;
