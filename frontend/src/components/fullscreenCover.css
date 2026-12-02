@@ -114,6 +114,12 @@ body:has(.cover-dialog[open]) {
     padding-top: 0.75rem;
 }
 
+.cover-brand {
+    position: absolute;
+    z-index: 4;
+    inset: 0.85rem auto auto 0.85rem;
+}
+
 .cover-close {
     display: grid;
     place-items: center;

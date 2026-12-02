@@ -2,12 +2,13 @@ import { useEffect, useState } from "react";
 
 import { fetchUpcomingTrack, type NowPlaying, type Track } from "../api/listeningRoom";
 
-export function useUpcomingTrack(playback: NowPlaying | null): Track | null {
+export function useUpcomingTrack(playback: NowPlaying | null, enabled = true): Track | null {
     const [upcoming, setUpcoming] = useState<Track | null>(null);
     const track = playback?.mode === "spotify" ? playback.track : null;
-    const queueKey = track?.spotify_url ?? (
+    const queuedTrackKey = track?.spotify_url ?? (
         playback?.status === "interlude" ? "interlude" : null
     );
+    const queueKey = enabled ? queuedTrackKey : null;
 
     useEffect(() => {
         if (!queueKey) {

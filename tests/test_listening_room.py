@@ -17,7 +17,7 @@ from app.core.settings import Settings
 from app.core.spotify_session_store import keyring
 from app.main import app
 from app.schema.spotify import SpotifyToken
-from app.service import listening_room, spotify
+from app.service import listening_room, music, spotify
 
 AUTH = "/api/auth/spotify"
 PLAYER = "/api/listening-room/now-playing"
@@ -66,6 +66,7 @@ def test_login_reports_missing_configuration(client, monkeypatch):
         "connected": False,
         "can_control": False,
         "can_read_playback": False,
+        "can_use_library": False,
     }
     assert client.get(f"{AUTH}/login").status_code == 503
 
@@ -236,6 +237,65 @@ def test_seek_and_volume_send_spotify_query_parameters(
             params=params,
         )),
     ]
+
+
+@pytest.mark.parametrize(("action", "params", "method"), [
+    ("shuffle", {"state": "true"}, "PUT"),
+    ("repeat", {"state": "track"}, "PUT"),
+    ("queue", {"uri": "spotify:track:Example1"}, "POST"),
+])
+def test_extended_player_commands(client, monkeypatch, control_session, action, params, method):
+    async def send(session_id, actual_method, url):
+        assert session_id == "control-test"
+        assert actual_method == method
+        assert httpx.URL(url) == httpx.URL(
+            f"https://api.spotify.com/v1/me/player/{action}", params=params,
+        )
+        return httpx.Response(204)
+
+    monkeypatch.setattr(listening_room, "spotify_request", send)
+    assert client.post(f"/api/listening-room/playback/{action}", params=params).status_code == 204
+
+
+def test_music_search_uses_development_mode_page_limit(client, monkeypatch, control_session):
+    async def send(_session_id, method, url):
+        assert method == "GET"
+        request_url = httpx.URL(url)
+        assert request_url.path == "/v1/search"
+        assert request_url.params["type"] == "album"
+        assert request_url.params["limit"] == "10"
+        assert request_url.params["q"] == "Blue Windows"
+        return httpx.Response(200, json={"albums": {"next": "another page", "items": [
+            {"type": "album", "name": "Blue Windows", "uri": "spotify:album:Example2"},
+        ]}})
+
+    monkeypatch.setattr(music, "spotify_request", send)
+    payload = client.get("/api/listening-room/music", params={
+        "q": "Blue Windows", "kind": "album",
+    }).json()
+    assert payload["next_offset"] == 10
+    assert payload["items"][0]["title"] == "Blue Windows"
+
+
+def test_transfer_rejects_a_restricted_or_stale_device(client, monkeypatch, control_session):
+    control_session.token.scope += f" {SPOTIFY_PLAYBACK_STATE_SCOPE}"
+
+    async def send(_session_id, method, _url):
+        assert method == "GET"
+        return httpx.Response(200, json={"devices": [
+            {"id": "restricted", "name": "Restricted speaker", "is_restricted": True},
+        ]})
+
+    monkeypatch.setattr(music, "spotify_request", send)
+    for device_id in ("restricted", "no-longer-available"):
+        response = client.post("/api/listening-room/devices/transfer", json={"device_id": device_id})
+        assert response.status_code == 409
+
+
+def test_library_without_scope_is_unavailable_without_calling_spotify(client, control_session):
+    response = client.get("/api/listening-room/music", params={"source": "liked"})
+    assert response.status_code == 403
+    assert "Reconnect Spotify" in response.json()["detail"]
 
 
 @pytest.mark.parametrize(

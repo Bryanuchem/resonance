@@ -1,5 +1,6 @@
 import base64
 import hashlib
+import math
 import secrets
 import time
 from asyncio import Lock
@@ -13,6 +14,10 @@ from app.constants.spotify import (
     SESSION_TTL_SECONDS,
     SPOTIFY_AUTHORIZE_URL,
     SPOTIFY_CONTROL_SCOPE,
+    SPOTIFY_LIBRARY_READ,
+    SPOTIFY_LIBRARY_WRITE,
+    SPOTIFY_PLAYLIST_READ,
+    SPOTIFY_RECENT_READ,
     SPOTIFY_PLAYBACK_STATE_SCOPE,
     SPOTIFY_READ_SCOPE,
     SPOTIFY_TOKEN_URL,
@@ -47,9 +52,21 @@ class SpotifySession:
 
 login_attempts: dict[str, LoginAttempt] = {}
 sessions: dict[str, SpotifySession] = {}
+rate_limit_until = 0.0
 
 
-def begin_login(previous_state: str | None, controls: bool = False) -> tuple[str, str]:
+def get_retry_after(response: httpx.Response) -> int:
+    try:
+        return max(1, int(response.headers.get("Retry-After", "30")))
+    except ValueError:
+        return 30
+
+
+def begin_login(
+    previous_state: str | None,
+    controls: bool = False,
+    library: bool = False,
+) -> tuple[str, str]:
     now = time.monotonic()
 
     for state, attempt in list(login_attempts.items()):
@@ -65,6 +82,13 @@ def begin_login(previous_state: str | None, controls: bool = False) -> tuple[str
     scopes = [SPOTIFY_READ_SCOPE]
     if controls:
         scopes.extend([SPOTIFY_CONTROL_SCOPE, SPOTIFY_PLAYBACK_STATE_SCOPE])
+    if library:
+        scopes.extend([
+            SPOTIFY_LIBRARY_READ,
+            SPOTIFY_LIBRARY_WRITE,
+            SPOTIFY_PLAYLIST_READ,
+            SPOTIFY_RECENT_READ,
+        ])
 
     params = urlencode({
         "client_id": settings.spotify_client_id,
@@ -199,7 +223,14 @@ async def spotify_request(
     session_id: str | None,
     method: str,
     url: str,
+    *,
+    body: dict | None = None,
 ) -> httpx.Response:
+    global rate_limit_until
+    remaining = math.ceil(rate_limit_until - time.monotonic())
+    if remaining > 0:
+        return httpx.Response(429, headers={"Retry-After": str(remaining)})
+
     access_token = await get_access_token(session_id)
 
     async with httpx.AsyncClient(timeout=10) as client:
@@ -207,6 +238,7 @@ async def spotify_request(
             method,
             url,
             headers={"Authorization": f"Bearer {access_token}"},
+            json=body,
         )
         if response.status_code == 401:
             access_token = await get_access_token(session_id, rejected_token=access_token)
@@ -214,11 +246,18 @@ async def spotify_request(
                 method,
                 url,
                 headers={"Authorization": f"Bearer {access_token}"},
+                json=body,
             )
 
     if response.status_code == 401:
         disconnect(session_id)
         raise SpotifyDisconnected
+
+    if response.status_code == 429:
+        rate_limit_until = max(
+            rate_limit_until,
+            time.monotonic() + get_retry_after(response),
+        )
 
     return response
 

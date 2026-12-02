@@ -1,10 +1,11 @@
-export const spotifyLoginUrl = "/api/auth/spotify/login?controls=true";
+export const spotifyLoginUrl = "/api/auth/spotify/login?controls=true&library=true";
 
 export interface SpotifyConnection {
     configured: boolean;
     connected: boolean;
     can_control: boolean;
     can_read_playback: boolean;
+    can_use_library: boolean;
 }
 
 export async function fetchSpotifyConnection(

@@ -203,6 +203,22 @@
     text-underline-offset: 0.2rem;
 }
 
+.spotify-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+}
+
+.spotify-brand img {
+    display: block;
+    width: 70px;
+    height: auto;
+}
+
+.music-drawer-body > .spotify-brand {
+    margin-bottom: 0.75rem;
+}
+
 [data-view="minimal"] .track-links,
 [data-view="ambient"] .track-links {
     justify-content: center;
@@ -243,6 +259,20 @@
     background: radial-gradient(circle, #211820 0 6%, #edb881 7% 58%, #ad6d64 59%);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+    [data-view="vinyl"] .record {
+        animation: vinyl-turn 12s linear infinite paused;
+    }
+
+    [data-view="vinyl"] [data-playing="true"] .record {
+        animation-play-state: running;
+    }
+
+    @keyframes vinyl-turn {
+        to { transform: rotate(1turn); }
+    }
+}
+
 /* Minimal removes artwork and centers the track. */
 [data-view="minimal"] .now-playing {
     display: flex;
@@ -253,7 +283,7 @@
 }
 
 [data-view="minimal"] .artwork-frame {
-    display: none;
+    width: 5.5rem;
 }
 
 [data-view="minimal"] .track-details,

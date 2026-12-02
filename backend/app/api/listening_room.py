@@ -3,7 +3,9 @@ from typing import Annotated
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Query, Response
 
 from app.constants.spotify import SESSION_COOKIE
-from app.schema.listening_room import ListeningMode, NowPlaying, PlaybackAction, PlaybackCommand, Track
+from app.schema.listening_room import (
+    ListeningMode, NowPlaying, PlaybackAction, PlaybackCommand, RepeatMode, Track,
+)
 from app.service.listening_room import (
     PlaybackCommandError,
     control_playback,
@@ -23,6 +25,7 @@ PLAYBACK_ORIGIN = [Depends(require_frontend_origin)]
 async def now_playing(
     response: Response,
     mode: ListeningMode = "demo",
+    reconcile_resume: bool = False,
     session_id: SESSION = None,
 ) -> NowPlaying:
     response.headers["Cache-Control"] = "no-store"
@@ -30,6 +33,8 @@ async def now_playing(
     if mode == "demo":
         return demo_now_playing()
 
+    if reconcile_resume:
+        return await spotify_now_playing(session_id, reconcile_resume=True)
     return await spotify_now_playing(session_id)
 
 
@@ -68,6 +73,28 @@ async def change_volume(
 
 
 @router.post(
+    "/playback/shuffle",
+    status_code=204,
+    dependencies=PLAYBACK_ORIGIN,
+)
+async def shuffle_playback(state: bool, session_id: SESSION = None) -> Response:
+    return await run_playback_command(session_id, "shuffle", {"state": str(state).lower()})
+
+
+@router.post("/playback/repeat", status_code=204, dependencies=PLAYBACK_ORIGIN)
+async def repeat_playback(state: RepeatMode, session_id: SESSION = None) -> Response:
+    return await run_playback_command(session_id, "repeat", {"state": state})
+
+
+@router.post("/playback/queue", status_code=204, dependencies=PLAYBACK_ORIGIN)
+async def add_to_queue(
+    uri: Annotated[str, Query(pattern=r"^spotify:track:[A-Za-z0-9]{1,64}$")],
+    session_id: SESSION = None,
+) -> Response:
+    return await run_playback_command(session_id, "queue", {"uri": uri})
+
+
+@router.post(
     "/playback/{action}",
     status_code=204,
     dependencies=PLAYBACK_ORIGIN,
@@ -82,19 +109,23 @@ async def playback_command(
 async def run_playback_command(
     session_id: str | None,
     action: PlaybackCommand,
-    params: dict[str, int] | None = None,
+    params: dict[str, int | str] | None = None,
 ) -> Response:
     try:
         await control_playback(session_id, action, params)
     except PlaybackCommandError as error:
-        headers = {"Cache-Control": "no-store"}
-        if error.retry_after is not None:
-            headers["Retry-After"] = str(error.retry_after)
-
-        raise HTTPException(
-            status_code=error.status_code,
-            detail=str(error),
-            headers=headers,
-        ) from None
+        raise playback_http_error(error) from None
 
     return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
+
+def playback_http_error(error: PlaybackCommandError) -> HTTPException:
+    headers = {"Cache-Control": "no-store"}
+    if error.retry_after is not None:
+        headers["Retry-After"] = str(error.retry_after)
+
+    return HTTPException(
+        status_code=error.status_code,
+        detail=str(error),
+        headers=headers,
+    )

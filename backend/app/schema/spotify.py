@@ -6,6 +6,7 @@ class SpotifyStatus(BaseModel):
     connected: bool
     can_control: bool = False
     can_read_playback: bool = False
+    can_use_library: bool = False
 
 
 class SpotifyToken(BaseModel):

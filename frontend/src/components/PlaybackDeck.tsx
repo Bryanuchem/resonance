@@ -12,6 +12,7 @@ interface PlaybackDeckProps {
     playback: NowPlaying | null;
     observedAt: number;
     disabled: boolean;
+    options?: ReactNode;
     onSeek: (positionMs: number) => void;
     onVolume: (percent: number) => void;
     children: ReactNode;
@@ -25,6 +26,7 @@ export function PlaybackDeck({
     playback,
     observedAt,
     disabled,
+    options,
     onSeek,
     onVolume,
     children,
@@ -54,10 +56,11 @@ export function PlaybackDeck({
                     maximum={Math.floor(duration / 1000)}
                     formatValue={(seconds) => formatPlaybackTime(seconds * 1000)}
                     endLabel={formatPlaybackTime(duration)}
-                    disabled={disabled}
+                    disabled={disabled || playback?.disallowed?.includes("seeking") === true}
                     onCommit={(seconds) => onSeek(Math.min(duration - 1, seconds * 1000))}
                 />
             )}
+            {options}
             {(children || volume !== null) && (
                 <div className="playback-deck-actions">
                     {children}

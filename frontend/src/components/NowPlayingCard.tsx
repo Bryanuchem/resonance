@@ -48,7 +48,11 @@ export function NowPlayingCard({
     const { credit, song } = formatTrackCredit(track.title, track.artist, track.artists);
 
     return (
-        <section className="now-playing" aria-label="Now playing">
+        <section
+            className="now-playing"
+            aria-label="Now playing"
+            data-playing={playback?.status === "playing" ? "true" : undefined}
+        >
             <div className="artwork-frame">
                 <AlbumArtwork url={track.artwork_url} demo={mode === "demo"} />
                 <div className="record" aria-hidden="true">
@@ -62,6 +66,7 @@ export function NowPlayingCard({
                     artists={interlude ? undefined : track.artists}
                     album={track.album}
                     url={track.artwork_url}
+                    spotifyUrl={interlude ? null : track.spotify_url}
                     demo={mode === "demo"}
                     controls={controls}
                 />
@@ -91,13 +96,24 @@ export function NowPlayingCard({
                 {track.spotify_url && !interlude && (
                     <div className="track-links">
                         <a
-                            className="track-link"
+                            className="track-link spotify-brand"
                             href={track.spotify_url}
                             target="_blank"
                             rel="noreferrer"
                         >
+                            <img src="/spotify-white.png" alt="" />
                             Open in Spotify <span aria-hidden="true">↗</span>
                         </a>
+                        {track.album_url && (
+                            <a className="track-link" href={track.album_url} target="_blank" rel="noreferrer">
+                                Album
+                            </a>
+                        )}
+                        {track.artist_url && (
+                            <a className="track-link" href={track.artist_url} target="_blank" rel="noreferrer">
+                                Artist
+                            </a>
+                        )}
                     </div>
                 )}
             </div>

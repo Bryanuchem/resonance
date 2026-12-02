@@ -1,13 +1,14 @@
 import httpx
 
 from app.constants.spotify import SPOTIFY_PLAYER_URL
-from app.schema.listening_room import NowPlaying, PlaybackCommand, Track
+from app.schema.listening_room import NowPlaying, PlaybackCommand, PlaybackDevice, Track
 from app.service.spotify import (
     SpotifyDisconnected,
     SpotifyUnavailable,
     can_control_playback,
     can_read_playback_state,
     get_session,
+    get_retry_after,
     spotify_request,
 )
 
@@ -18,6 +19,9 @@ PLAYBACK_METHODS = {
     "previous": "POST",
     "seek": "PUT",
     "volume": "PUT",
+    "shuffle": "PUT",
+    "repeat": "PUT",
+    "queue": "POST",
 }
 
 
@@ -60,17 +64,20 @@ async def fetch_playback(session_id: str | None) -> httpx.Response:
     )
 
 
-def get_retry_after(response: httpx.Response) -> int:
-    try:
-        return max(1, int(response.headers.get("Retry-After", "30")))
-    except ValueError:
-        return 30
-
-
 async def control_playback(
     session_id: str | None,
     action: PlaybackCommand,
-    params: dict[str, int] | None = None,
+    params: dict[str, int | str] | None = None,
+) -> None:
+    url = str(httpx.URL(f"{SPOTIFY_PLAYER_URL}/{action}", params=params))
+    await player_command(session_id, PLAYBACK_METHODS[action], url)
+
+
+async def player_command(
+    session_id: str | None,
+    method: str,
+    url: str,
+    body: dict | None = None,
 ) -> None:
     if not get_session(session_id):
         raise PlaybackCommandError(401, "Connect Spotify to control playback.")
@@ -78,14 +85,11 @@ async def control_playback(
     if not can_control_playback(session_id):
         raise PlaybackCommandError(403, "Enable Spotify controls to grant playback access.")
 
-    url = str(httpx.URL(f"{SPOTIFY_PLAYER_URL}/{action}", params=params))
-
     try:
-        response = await spotify_request(
-            session_id,
-            PLAYBACK_METHODS[action],
-            url,
-        )
+        if body is None:
+            response = await spotify_request(session_id, method, url)
+        else:
+            response = await spotify_request(session_id, method, url, body=body)
     except SpotifyDisconnected:
         raise PlaybackCommandError(401, "Reconnect Spotify to control playback.") from None
     except (SpotifyUnavailable, httpx.HTTPError):
@@ -139,6 +143,7 @@ def parse_playback(response: httpx.Response) -> NowPlaying:
     volume = None
     if device.get("supports_volume") is not False and device.get("is_active") is not False:
         volume = device.get("volume_percent")
+    metadata = playback_metadata(playback, device)
 
     if not item or playback.get("currently_playing_type") != "track":
         if playback.get("is_playing"):
@@ -147,6 +152,7 @@ def parse_playback(response: httpx.Response) -> NowPlaying:
                 status="interlude",
                 message="Spotify is playing audio without track details.",
                 volume_percent=volume,
+                **metadata,
             )
 
         return NowPlaying(
@@ -154,6 +160,7 @@ def parse_playback(response: httpx.Response) -> NowPlaying:
             status="idle",
             message="Start a track on a Spotify device to see it here.",
             volume_percent=volume,
+            **metadata,
         )
 
     return NowPlaying(
@@ -163,7 +170,22 @@ def parse_playback(response: httpx.Response) -> NowPlaying:
         duration_ms=item.get("duration_ms"),
         volume_percent=volume,
         track=parse_track(item),
+        **metadata,
     )
+
+
+def playback_metadata(playback: dict, device: dict) -> dict:
+    actions = playback.get("actions") or {}
+    restrictions = actions.get("disallows") or actions
+    context = playback.get("context") or {}
+    context_uri = context.get("uri") or ""
+    return {
+        "device": PlaybackDevice.model_validate(device) if device.get("name") else None,
+        "shuffle": playback.get("shuffle_state"),
+        "repeat": playback.get("repeat_state"),
+        "disallowed": [action for action, denied in restrictions.items() if denied is True],
+        "dj": context.get("type") == "dj" or context_uri.startswith("spotify:dj:"),
+    }
 
 
 def parse_track(item: dict) -> Track:
@@ -179,6 +201,9 @@ def parse_track(item: dict) -> Track:
         album=album.get("name") or "Unknown album",
         artwork_url=images[0].get("url") if images else None,
         spotify_url=(item.get("external_urls") or {}).get("spotify"),
+        uri=item.get("uri"),
+        album_url=(album.get("external_urls") or {}).get("spotify"),
+        artist_url=((item.get("artists") or [{}])[0].get("external_urls") or {}).get("spotify"),
     )
 
 
@@ -201,9 +226,16 @@ async def upcoming_track(session_id: str | None) -> Track | None:
     return None
 
 
-async def spotify_now_playing(session_id: str | None) -> NowPlaying:
+async def spotify_now_playing(
+    session_id: str | None,
+    reconcile_resume: bool = False,
+) -> NowPlaying:
     try:
-        return parse_playback(await fetch_playback(session_id))
+        response = await fetch_playback(session_id)
+        playback = parse_playback(response)
+        if reconcile_resume and playback.status == "paused" and can_read_playback_state(session_id):
+            return await reconcile_playback_resume(session_id, response, playback)
+        return playback
     except SpotifyDisconnected:
         return NowPlaying(mode="spotify", status="disconnected")
     except (SpotifyUnavailable, httpx.HTTPError, ValueError, TypeError, KeyError, AttributeError):
@@ -212,3 +244,36 @@ async def spotify_now_playing(session_id: str | None) -> NowPlaying:
             status="unavailable",
             message="Spotify playback is temporarily unavailable.",
         )
+
+
+async def reconcile_playback_resume(
+    session_id: str | None,
+    response: httpx.Response,
+    playback: NowPlaying,
+) -> NowPlaying:
+    try:
+        current = await spotify_request(session_id, "GET", f"{SPOTIFY_PLAYER_URL}/currently-playing")
+        if current.status_code != 200:
+            return playback
+
+        current_state = current.json()
+        current_track = current_state.get("item") or {}
+        sampled_at = response.json().get("timestamp")
+        current_at = current_state.get("timestamp")
+        if (
+            current_state.get("is_playing") is True
+            and playback.track
+            and playback.track.uri
+            and current_track.get("uri") == playback.track.uri
+            and isinstance(sampled_at, int)
+            and isinstance(current_at, int)
+            and current_at > sampled_at
+        ):
+            return playback.model_copy(update={
+                "status": "playing",
+                "progress_ms": current_state.get("progress_ms"),
+            })
+    except (SpotifyDisconnected, SpotifyUnavailable, httpx.HTTPError, ValueError, AttributeError):
+        return playback
+
+    return playback

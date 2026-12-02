@@ -5,12 +5,18 @@ import { PlayerIcon } from "./PlayerIcon";
 interface PlaybackControlsProps {
     playing: boolean;
     disabled: boolean;
+    disallowed: string[];
+    canRewind: boolean;
+    onRewind: () => void;
     onCommand: (action: PlaybackAction) => void;
 }
 
 export function PlaybackControls({
     playing,
     disabled,
+    disallowed,
+    canRewind,
+    onRewind,
     onCommand,
 }: PlaybackControlsProps) {
     return (
@@ -18,9 +24,9 @@ export function PlaybackControls({
             <button
                 type="button"
                 aria-label="Previous"
-                title="Previous"
-                disabled={disabled}
-                onClick={() => onCommand({ type: "previous" })}
+                title="Restart track. Press twice quickly for previous."
+                disabled={disabled || !canRewind}
+                onClick={onRewind}
             >
                 <PlayerIcon name="previous" />
             </button>
@@ -29,7 +35,7 @@ export function PlaybackControls({
                 className="playback-primary"
                 aria-label={playing ? "Pause" : "Play"}
                 title={playing ? "Pause" : "Play"}
-                disabled={disabled}
+                disabled={disabled || disallowed.includes(playing ? "pausing" : "resuming")}
                 onClick={() => onCommand({ type: playing ? "pause" : "play" })}
             >
                 <PlayerIcon name={playing ? "pause" : "play"} />
@@ -38,7 +44,7 @@ export function PlaybackControls({
                 type="button"
                 aria-label="Next"
                 title="Next"
-                disabled={disabled}
+                disabled={disabled || disallowed.includes("skipping_next")}
                 onClick={() => onCommand({ type: "next" })}
             >
                 <PlayerIcon name="next" />

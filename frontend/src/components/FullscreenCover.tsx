@@ -12,6 +12,7 @@ interface FullscreenCoverProps {
     artists?: string[];
     album: string;
     url: string | null;
+    spotifyUrl: string | null;
     demo: boolean;
     controls: ReactNode;
 }
@@ -22,6 +23,7 @@ export function FullscreenCover({
     artists,
     album,
     url,
+    spotifyUrl,
     demo,
     controls,
 }: FullscreenCoverProps) {
@@ -113,6 +115,16 @@ export function FullscreenCover({
                     data-show-controls={showControls ? "true" : undefined}
                 >
                     {open && <AlbumArtwork url={url} demo={demo} />}
+                    {open && spotifyUrl && (
+                        <a
+                            className="spotify-brand cover-brand"
+                            href={spotifyUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                        >
+                            <img src="/spotify-white.png" alt="Open in Spotify" />
+                        </a>
+                    )}
                     {open && (
                         <div className="cover-footer">
                             <div className="cover-controls">{controls}</div>

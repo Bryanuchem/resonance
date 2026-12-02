@@ -13,3 +13,4 @@ dist/
 *.parquet
 /data/
 /imports/
+frontend/test-results/

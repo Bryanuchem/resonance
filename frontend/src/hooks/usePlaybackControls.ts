@@ -5,6 +5,7 @@ import {
     type NowPlaying,
     type PlaybackAction,
 } from "../api/listeningRoom";
+import { confirmsPlaybackChange } from "../utils/playbackConfirmation";
 
 const confirmationMs = 4500;
 
@@ -20,29 +21,6 @@ function changeKey(action: PlaybackAction) {
     return action.type === "play" || action.type === "pause" ? "status" : action.type;
 }
 
-function confirmed(change: PendingChange, playback: NowPlaying, observedAt: number) {
-    if (observedAt <= change.issuedAt) {
-        return false;
-    }
-
-    switch (change.action.type) {
-        case "play":
-            return playback.status === "playing";
-        case "pause":
-            return playback.status === "paused";
-        case "volume":
-            return playback.volume_percent === change.action.percent;
-        case "seek": {
-            const elapsed = playback.status === "playing" ? observedAt - change.issuedAt : 0;
-            const expected = change.action.positionMs + elapsed;
-            const position = playback.progress_ms;
-            return position != null && Math.abs(position - expected) < 1800;
-        }
-        default:
-            return false;
-    }
-}
-
 function sameTrack(expected: NowPlaying["track"], actual: NowPlaying["track"]) {
     return expected?.title === actual?.title && expected?.spotify_url === actual?.spotify_url;
 }
@@ -50,7 +28,8 @@ function sameTrack(expected: NowPlaying["track"], actual: NowPlaying["track"]) {
 export function usePlaybackControls(
     playback: NowPlaying | null,
     observedAt: number,
-    onUpdate: () => void,
+    positionAt: number,
+    onUpdate: (action: PlaybackAction) => void,
 ) {
     const inFlight = useRef(false);
     const [busy, setBusy] = useState(false);
@@ -66,7 +45,7 @@ export function usePlaybackControls(
         setChanges((current) => {
             const remaining = current.filter((change) =>
                 (change.action.type === "volume" || sameTrack(change.track, playback.track)) &&
-                !confirmed(change, playback, observedAt),
+                !confirmsPlaybackChange(change.action, change.issuedAt, playback, observedAt),
             );
             return remaining.length === current.length ? current : remaining;
         });
@@ -88,7 +67,7 @@ export function usePlaybackControls(
     }, [changes]);
 
     let displayed = playback;
-    let displayedAt = observedAt;
+    let displayedAt = positionAt;
     if (displayed?.mode === "spotify") {
         for (const change of changes) {
             const { action } = change;
@@ -112,7 +91,7 @@ export function usePlaybackControls(
 
     async function run(action: PlaybackAction) {
         if (inFlight.current) {
-            return;
+            return false;
         }
 
         inFlight.current = true;
@@ -139,13 +118,15 @@ export function usePlaybackControls(
             setChanges((current) => current.map((item) =>
                 item === change ? { ...item, expiresAt } : item,
             ));
+            return true;
         } catch (error) {
             setChanges((current) => current.filter((item) => item !== change));
             setError(error instanceof Error ? error.message : "Could not contact Spotify.");
+            return false;
         } finally {
             inFlight.current = false;
             setBusy(false);
-            onUpdate();
+            onUpdate(action);
         }
     }
 

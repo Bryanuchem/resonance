@@ -6,6 +6,8 @@ from fastapi.responses import RedirectResponse
 from app.constants.spotify import (
     SESSION_COOKIE,
     SESSION_TTL_SECONDS,
+    SPOTIFY_LIBRARY_READ,
+    SPOTIFY_LIBRARY_WRITE,
     STATE_COOKIE,
     STATE_TTL_SECONDS,
 )
@@ -20,6 +22,7 @@ from app.service.spotify import (
     disconnect,
     finish_login,
     get_session,
+    has_scope,
     take_verifier,
 )
 
@@ -38,6 +41,10 @@ async def spotify_status(response: Response, session_id: SESSION = None) -> Spot
         connected=get_session(session_id) is not None,
         can_control=can_control_playback(session_id),
         can_read_playback=can_read_playback_state(session_id),
+        can_use_library=(
+            has_scope(session_id, SPOTIFY_LIBRARY_READ)
+            and has_scope(session_id, SPOTIFY_LIBRARY_WRITE)
+        ),
     )
 
 
@@ -45,11 +52,12 @@ async def spotify_status(response: Response, session_id: SESSION = None) -> Spot
 async def spotify_login(
     state_cookie: STATE = None,
     controls: bool = False,
+    library: bool = False,
 ) -> RedirectResponse:
     if not settings.spotify_client_id:
         raise HTTPException(status_code=503, detail="Spotify is not configured.")
 
-    state, authorization_url = begin_login(state_cookie, controls)
+    state, authorization_url = begin_login(state_cookie, controls, library)
     response = RedirectResponse(authorization_url, headers={"Cache-Control": "no-store"})
     response.set_cookie(
         STATE_COOKIE,

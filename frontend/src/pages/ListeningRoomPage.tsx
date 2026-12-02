@@ -1,10 +1,15 @@
 import { useEffect, useState } from "react";
 
-import type { ListeningMode } from "../api/listeningRoom";
+import type { ListeningMode, Track } from "../api/listeningRoom";
 import { spotifyLoginUrl } from "../api/spotify";
 import { NowPlayingCard } from "../components/NowPlayingCard";
+import { MusicDrawer } from "../components/MusicDrawer";
 import { PlaybackControls } from "../components/PlaybackControls";
 import { PlaybackDeck } from "../components/PlaybackDeck";
+import { PlaybackOptions } from "../components/PlaybackOptions";
+import { SavedTrackButton } from "../components/SavedTrackButton";
+import { useListeningShortcuts } from "../hooks/useListeningShortcuts";
+import { useRewind } from "../hooks/useRewind";
 import { useNowPlaying } from "../hooks/useNowPlaying";
 import { usePlaybackControls } from "../hooks/usePlaybackControls";
 import { useSpotifyConnection } from "../hooks/useSpotifyConnection";
@@ -38,25 +43,31 @@ export function ListeningRoomPage() {
     });
     const [demoPosition, setDemoPosition] = useState<number | null>(null);
     const [demoVolume, setDemoVolume] = useState<number | null>(null);
+    const [demoTrack, setDemoTrack] = useState<Track | null>(null);
+    const [manualDj, setManualDj] = useState(false);
     const spotify = useSpotifyConnection();
     const connected = spotify.connection?.connected === true;
     const mode = connected ? selectedMode : "demo";
     const nowPlaying = useNowPlaying(mode);
-    const upcoming = useUpcomingTrack(nowPlaying.playback);
+    const dj = mode === "spotify" && (manualDj || nowPlaying.playback?.dj === true);
+    const upcoming = useUpcomingTrack(nowPlaying.playback, !dj);
     const controls = usePlaybackControls(
         nowPlaying.playback,
         nowPlaying.observedAt,
-        () => nowPlaying.refresh(true),
+        nowPlaying.positionAt,
+        (action) => nowPlaying.refresh(true, action.type === "play"),
     );
     const canControl = spotify.connection?.can_control === true;
     const controlsDisabled =
         controls.busy ||
         nowPlaying.loading ||
         spotify.disconnecting ||
-        nowPlaying.playback?.status === "disconnected";
+        nowPlaying.playback?.status === "disconnected" ||
+        nowPlaying.playback?.device?.is_restricted === true;
     let playback = mode === "demo" && nowPlaying.playback
         ? {
             ...nowPlaying.playback,
+            track: demoTrack ?? nowPlaying.playback.track,
             progress_ms: demoPosition ?? nowPlaying.playback.progress_ms,
             volume_percent: demoVolume ?? nowPlaying.playback.volume_percent,
         }
@@ -68,6 +79,12 @@ export function ListeningRoomPage() {
             track: { ...track, artwork_url: track.artwork_url ?? upcoming.artwork_url },
         };
     }
+    const liveControls = mode === "spotify" && canControl && !controlsDisabled;
+    const canSeekBack = liveControls && Boolean(playback?.track) &&
+        !playback?.disallowed?.includes("seeking");
+    const canSkipBack = liveControls && !playback?.disallowed?.includes("skipping_prev");
+    const rewind = useRewind(track?.spotify_url ?? track?.title, canSeekBack, canSkipBack, controls.run);
+    useListeningShortcuts(playback, liveControls, controls.run, rewind);
 
     useEffect(() => {
         if (connected) {
@@ -93,6 +110,13 @@ export function ListeningRoomPage() {
             playback={playback}
             observedAt={controls.observedAt}
             disabled={mode === "spotify" && (controlsDisabled || !canControl)}
+            options={mode === "spotify" && playback && (
+                <PlaybackOptions
+                    playback={playback}
+                    disabled={controlsDisabled || !canControl}
+                    onCommand={controls.run}
+                />
+            )}
             onSeek={mode === "demo"
                 ? setDemoPosition
                 : (positionMs) => void controls.run({ type: "seek", positionMs })}
@@ -104,6 +128,9 @@ export function ListeningRoomPage() {
                 <PlaybackControls
                     playing={playback?.status === "playing" || playback?.status === "interlude"}
                     disabled={controlsDisabled}
+                    disallowed={playback?.disallowed ?? []}
+                    canRewind={canSeekBack || canSkipBack}
+                    onRewind={rewind}
                     onCommand={controls.run}
                 />
             )}
@@ -139,6 +166,22 @@ export function ListeningRoomPage() {
                 />
             </div>
 
+            <MusicDrawer
+                playback={playback}
+                connected={connected}
+                demo={mode === "demo"}
+                canControl={canControl}
+                canUseLibrary={spotify.connection?.can_use_library === true}
+                dj={dj}
+                onDjChange={setManualDj}
+                onUpdate={() => nowPlaying.refresh(true)}
+                onAdd={(uri) => controls.run({ type: "queue", uri })}
+                onDemoTrack={(choice) => {
+                    setDemoTrack(choice);
+                    setDemoPosition(0);
+                }}
+            />
+
             <NowPlayingCard
                 mode={mode}
                 playback={playback}
@@ -161,6 +204,12 @@ export function ListeningRoomPage() {
                         )}
                         {controls.error && (
                             <p className="room-notice" role="alert">{controls.error}</p>
+                        )}
+                        {playback?.device?.is_restricted && (
+                            <p className="room-notice">This Spotify device does not accept remote controls.</p>
+                        )}
+                        {spotify.connection?.can_use_library && track?.uri?.startsWith("spotify:track:") && (
+                            <SavedTrackButton key={track.uri} uri={track.uri} />
                         )}
                     </>
                 )}
