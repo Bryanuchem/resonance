@@ -5,6 +5,13 @@ services:
             SPOTIFY_CLIENT_ID: "${SPOTIFY_CLIENT_ID:-}"
             SPOTIFY_REDIRECT_URI: "${SPOTIFY_REDIRECT_URI:-http://127.0.0.1:8000/api/auth/spotify/callback}"
             RESONANCE_FRONTEND_ORIGIN: "${RESONANCE_FRONTEND_ORIGIN:-http://127.0.0.1:5173}"
+            RESONANCE_HISTORY_INBOX: /history/imports
+            RESONANCE_HISTORY_DATABASE: /history/data/time-capsule.sqlite3
+            RESONANCE_HISTORY_IMPORT_HOUR: "${RESONANCE_HISTORY_IMPORT_HOUR:-4}"
+            RESONANCE_HISTORY_IMPORT_TIMEZONE: "${RESONANCE_HISTORY_IMPORT_TIMEZONE:-UTC}"
+        volumes:
+            - ./imports/time-capsule:/history/imports:ro
+            - ./data:/history/data
         ports:
             - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
 
