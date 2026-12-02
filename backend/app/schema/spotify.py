@@ -1,0 +1,12 @@
+from pydantic import BaseModel, Field
+
+
+class SpotifyStatus(BaseModel):
+    configured: bool
+    connected: bool
+
+
+class SpotifyToken(BaseModel):
+    access_token: str = Field(min_length=1)
+    refresh_token: str | None = None
+    expires_in: int = Field(gt=0)

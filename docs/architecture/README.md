@@ -4,7 +4,7 @@ The React frontend calls the FastAPI backend under `/api`. The Vite development 
 
 ## Backend
 
-- `api` owns HTTP routes and dependencies at the request boundary.
+- `api` owns HTTP routes and dependencies at the request boundary. Its `__init__.py` exposes the aggregate router to `main.py`.
 - `schema` defines validated request and response contracts.
 - `service` owns feature and domain operations.
 - `models` defines persistent entities. `database` owns connection and session setup.

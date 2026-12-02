@@ -1,5 +1,5 @@
-import { HomePage } from "../pages/HomePage";
+import { ListeningRoomPage } from "../pages/ListeningRoomPage";
 
 export function AppRoutes() {
-    return <HomePage />;
+    return <ListeningRoomPage />;
 }
