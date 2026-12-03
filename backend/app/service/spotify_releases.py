@@ -47,9 +47,7 @@ def recording_release_date(client: httpx.Client, track_id: str, token: str) -> s
     """Find the earliest Spotify release among tracks sharing the recording's ISRC."""
     base = "https://api.spotify.com/v1"
     headers = {"Authorization": f"Bearer {token}"}
-    response = client.get(f"{base}/tracks/{track_id}", headers=headers)
-    response.raise_for_status()
-    track = response.json()
+    track = recording_json(client, f"{base}/tracks/{track_id}", headers=headers)
     isrc = (track.get("external_ids") or {}).get("isrc")
     if not isrc:
         return None
@@ -57,13 +55,13 @@ def recording_release_date(client: httpx.Client, track_id: str, token: str) -> s
     dates = []
     offset = 0
     while True:
-        response = client.get(
+        response = recording_json(
+            client,
             f"{base}/search",
             headers=headers,
             params={"q": f"isrc:{isrc}", "type": "track", "limit": 10, "offset": offset},
         )
-        response.raise_for_status()
-        results = response.json()["tracks"]
+        results = response["tracks"]
         for edition in [track, *results["items"]]:
             if (edition.get("external_ids") or {}).get("isrc") != isrc:
                 continue
@@ -79,15 +77,53 @@ def recording_release_date(client: httpx.Client, track_id: str, token: str) -> s
     return min(dates).isoformat() if dates else None
 
 
+def recording_json(client: httpx.Client, url: str, **kwargs) -> dict:
+    for attempt in range(3):
+        response = client.get(url, **kwargs)
+        if attempt < 2 and response.status_code in {429, 502, 503, 504}:
+            retry_after = response.headers.get("Retry-After", "")
+            if not retry_after.isdecimal() or int(retry_after) <= 60:
+                time.sleep(2 ** attempt)
+                continue
+        response.raise_for_status()
+        return response.json()
+    raise RuntimeError("Spotify request retries exhausted.")
+
+
 class SpotifyReleaseIndex:
     retry_after = 300
 
     def __init__(self):
         self.worker = ThreadPoolExecutor(max_workers=4, thread_name_prefix="spotify-releases")
         self.client = httpx.Client(base_url="https://open.spotify.com", timeout=12)
+        self.request_lock = threading.Lock()
+        self.next_request = 0.0
+        self.recording_client = httpx.Client(timeout=12, event_hooks={
+            "request": [self.pace_request],
+            "response": [self.observe_rate_limit],
+        })
         self.lock = threading.Lock()
         self.pending = set()
         self.failures = {}
+
+    def pace_request(self, _request: httpx.Request):
+        while True:
+            with self.request_lock:
+                now = time.monotonic()
+                wait = self.next_request - now
+                if wait <= 0:
+                    self.next_request = now + 0.2
+                    return
+            if wait > 60:
+                raise httpx.RequestError("Spotify release metadata is temporarily rate limited.")
+            time.sleep(wait)
+
+    def observe_rate_limit(self, response: httpx.Response):
+        if response.status_code == 429:
+            retry_after = response.headers.get("Retry-After", "")
+            delay = int(retry_after) if retry_after.isdecimal() else 10
+            with self.request_lock:
+                self.next_request = max(self.next_request, time.monotonic() + delay)
 
     def pending_count(
         self, directory: Path, track_ids: set[str], known: dict[str, date], token: str | None = None,
@@ -113,7 +149,7 @@ class SpotifyReleaseIndex:
             target = cache / f"{track_id}.txt"
             if not target.is_file():
                 if token:
-                    released = recording_release_date(self.client, track_id, token)
+                    released = recording_release_date(self.recording_client, track_id, token)
                 else:
                     releases = lookup(self.client, track_id)
                     released = min(releases.values()) if releases else None

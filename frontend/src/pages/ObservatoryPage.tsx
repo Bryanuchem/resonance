@@ -6,6 +6,7 @@ import {
     type ObservatoryArtist,
     type ObservatoryFilters,
 } from "../api/observatory";
+import { ObservatoryReleaseProgress } from "../components/ObservatoryReleaseProgress";
 import { ObservatoryRankings } from "../components/ObservatoryRankings";
 import { ObservatoryTrend } from "../components/ObservatoryTrend";
 import { ObservatoryMetrics, ObservatoryVisuals } from "../components/ObservatoryVisuals";
@@ -216,24 +217,8 @@ export function ObservatoryPage() {
                             <button type="button" onClick={() => setRetry((current) => current + 1)}>Retry</button>
                         </div>
                     )}
-                    {indexing && (
-                        <section className="observatory-panel" aria-label="Spotify release indexing">
-                            <h2>Checking Spotify release dates</h2>
-                            <p>Release-year results are provisional while indexing is in progress.</p>
-                            {results.map(({ artist, release_tracks_total, release_tracks_pending, undated_tracks }) => {
-                                if (!release_tracks_total) return null;
-                                const checked = release_tracks_total - (release_tracks_pending ?? 0);
-                                const verified = release_tracks_total - (undated_tracks ?? 0);
-                                return (
-                                    <div key={artist.id}>
-                                        <label>
-                                            {artist.name} · {checked} of {release_tracks_total} checked · {verified} verified
-                                            <progress value={checked} max={release_tracks_total} />
-                                        </label>
-                                    </div>
-                                );
-                            })}
-                        </section>
+                    {(indexing || (!history && !!releaseYear)) && (
+                        <ObservatoryReleaseProgress artists={results} indexing={indexing} />
                     )}
                     {comparisonState.status === "ready" && noReleaseMatches && !indexing && (
                         <section className="observatory-panel observatory-report-placeholder">

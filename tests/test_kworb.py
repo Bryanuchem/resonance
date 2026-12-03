@@ -86,6 +86,7 @@ def test_unfiltered_snapshot_indexes_new_artist_for_later_year_filter(tmp_path, 
     finally:
         index.worker.shutdown()
         index.client.close()
+        index.recording_client.close()
 
     filtered = kworb.snapshot(artist, 2026, index_releases=True)
     assert not filtered.release_indexing
@@ -113,6 +114,17 @@ def test_recording_search_uses_earliest_matching_isrc_across_pages():
 
     with httpx.Client(transport=httpx.MockTransport(response)) as client:
         assert spotify_releases.recording_release_date(client, "track", "test-token") == "2023-10-05"
+
+
+def test_recording_metadata_retries_temporary_rate_limit(monkeypatch):
+    responses = iter([
+        httpx.Response(429, headers={"Retry-After": "2"}),
+        httpx.Response(200, json={"id": "track"}),
+    ])
+    monkeypatch.setattr(spotify_releases.time, "sleep", lambda _: None)
+
+    with httpx.Client(transport=httpx.MockTransport(lambda _: next(responses))) as client:
+        assert spotify_releases.recording_json(client, "https://api.spotify.com/v1/tracks/track") == {"id": "track"}
 
 
 def test_chart_totals_include_tracks_beyond_the_first_three(tmp_path, monkeypatch):

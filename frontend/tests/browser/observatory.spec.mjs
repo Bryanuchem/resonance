@@ -142,5 +142,7 @@ test("refreshes the release year results when indexing completes", async ({ page
     await expect(page.getByRole("heading", { name: "Checking Spotify release dates" })).toBeVisible();
     await expect(page.getByRole("heading", { name: /no verified spotify release matches/i })).toHaveCount(0);
     await expect(page.getByText("New song", { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Spotify release coverage" })).toBeVisible();
+    await expect(page.getByRole("progressbar", { name: "Morrowfield · 3 of 3 checked · 3 verified" })).toBeVisible();
     expect(filteredRequests).toBe(2);
 });

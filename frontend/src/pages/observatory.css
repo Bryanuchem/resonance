@@ -213,6 +213,94 @@
     container-type: inline-size;
 }
 
+.observatory-release-progress {
+    display: grid;
+    gap: 0.65rem;
+}
+
+.observatory-release-progress h2 {
+    font-size: 1.1rem;
+}
+
+.observatory-release-progress p {
+    margin: 0;
+    color: var(--quiet);
+    font-size: 0.88rem;
+}
+
+.observatory-release-progress ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 0.65rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.observatory-release-progress li {
+    display: grid;
+    gap: 0.55rem;
+    padding: 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 0.45rem;
+    background: #f8fbfd;
+}
+
+.observatory-release-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 0.75rem;
+}
+
+.observatory-release-status {
+    border-radius: 1rem;
+    padding: 0.18rem 0.5rem;
+    color: var(--quiet);
+    background: #e8eef4;
+    font-size: 0.75rem;
+    font-weight: 650;
+}
+
+.observatory-release-status:is([data-status="Checking"], [data-status="Complete"]) {
+    color: #005658;
+    background: #dcefed;
+}
+
+.observatory-release-status[data-status="Incomplete"] {
+    color: #793b0a;
+    background: #f9e9d2;
+}
+
+.observatory-release-progress progress {
+    width: 100%;
+    height: 0.55rem;
+    overflow: hidden;
+    appearance: none;
+    border: 0;
+    border-radius: 1rem;
+    background: #dce6ee;
+}
+
+.observatory-release-progress progress::-webkit-progress-bar {
+    background: #dce6ee;
+}
+
+.observatory-release-progress progress::-webkit-progress-value {
+    background: var(--accent);
+}
+
+.observatory-release-progress progress::-moz-progress-bar {
+    background: var(--accent);
+}
+
+.observatory-release-counts {
+    color: var(--quiet);
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+}
+
 .observatory-loading {
     display: grid;
     gap: 0.75rem;
