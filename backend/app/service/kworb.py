@@ -5,7 +5,7 @@ import threading
 import time
 from collections import Counter, OrderedDict, defaultdict
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, datetime, timezone
 from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -187,6 +187,7 @@ def snapshot(artist, release_year, *, index_releases=False, token=None):
     albums_as_of = None
     undated_tracks = None
     release_tracks_total = release_tracks_pending = None
+    release_retry_at = None
     if index_releases or release_year is not None:
         track_ids = {song.id for song in songs}
         dates = (
@@ -199,6 +200,10 @@ def snapshot(artist, release_year, *, index_releases=False, token=None):
                 DATA_DIRECTORY, track_ids, dates, token,
             )
         undated_tracks = len(track_ids - dates.keys())
+        if token and undated_tracks:
+            retry_at = spotify_release_index.retry_at(DATA_DIRECTORY)
+            if retry_at:
+                release_retry_at = datetime.fromtimestamp(retry_at, tz=timezone.utc)
     if release_year is not None:
         songs = [
             song.model_copy(update={"release_date": dates[song.id]})
@@ -232,8 +237,9 @@ def snapshot(artist, release_year, *, index_releases=False, token=None):
         albums_as_of=albums_as_of, songs=songs[:RESULT_LIMIT], albums=albums[:RESULT_LIMIT],
         trend=[],
         observed_tracks=len(songs), undated_tracks=undated_tracks,
-        release_indexing=bool(release_tracks_pending),
+        release_indexing=bool(release_tracks_pending and release_retry_at is None),
         release_tracks_total=release_tracks_total, release_tracks_pending=release_tracks_pending,
+        release_retry_at=release_retry_at,
         release_cross_editions=bool(token),
         lead_streams=lead, feature_streams=feature,
     )

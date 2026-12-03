@@ -1,3 +1,4 @@
+import time
 from datetime import date
 
 import httpx
@@ -125,6 +126,22 @@ def test_recording_metadata_retries_temporary_rate_limit(monkeypatch):
 
     with httpx.Client(transport=httpx.MockTransport(lambda _: next(responses))) as client:
         assert spotify_releases.recording_json(client, "https://api.spotify.com/v1/tracks/track") == {"id": "track"}
+
+
+def test_recording_index_respects_saved_spotify_cooldown(tmp_path):
+    cache = tmp_path / "spotify-recording-releases"
+    cache.mkdir()
+    retry_at = time.time() + 3600
+    (cache / ".retry-until").write_text(str(retry_at), encoding="utf-8")
+    index = spotify_releases.SpotifyReleaseIndex()
+    try:
+        assert index.pending_count(tmp_path, {"track"}, {}, "test-token") == 1
+        assert index.retry_at(tmp_path) == retry_at
+        assert not index.pending
+    finally:
+        index.worker.shutdown()
+        index.client.close()
+        index.recording_client.close()
 
 
 def test_chart_totals_include_tracks_beyond_the_first_three(tmp_path, monkeypatch):

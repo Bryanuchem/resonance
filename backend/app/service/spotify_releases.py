@@ -98,6 +98,7 @@ class SpotifyReleaseIndex:
         self.client = httpx.Client(base_url="https://open.spotify.com", timeout=12)
         self.request_lock = threading.Lock()
         self.next_request = 0.0
+        self.rate_limit_until = 0.0
         self.recording_client = httpx.Client(timeout=12, event_hooks={
             "request": [self.pace_request],
             "response": [self.observe_rate_limit],
@@ -123,24 +124,39 @@ class SpotifyReleaseIndex:
             retry_after = response.headers.get("Retry-After", "")
             delay = int(retry_after) if retry_after.isdecimal() else 10
             with self.request_lock:
+                self.rate_limit_until = max(self.rate_limit_until, time.time() + delay)
                 self.next_request = max(self.next_request, time.monotonic() + delay)
+
+    def retry_at(self, directory: Path) -> float | None:
+        try:
+            saved = float((directory / "spotify-recording-releases" / ".retry-until").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            saved = 0.0
+        with self.request_lock:
+            self.rate_limit_until = max(saved, self.rate_limit_until)
+            remaining = self.rate_limit_until - time.time()
+            if remaining > 60:
+                self.next_request = max(self.next_request, time.monotonic() + remaining)
+                return self.rate_limit_until
+        return None
 
     def pending_count(
         self, directory: Path, track_ids: set[str], known: dict[str, date], token: str | None = None,
     ) -> int:
         now = time.monotonic()
         cache_name = "spotify-recording-releases" if token else "spotify-releases"
+        paused = bool(token and self.retry_at(directory))
         with self.lock:
             missing = {(directory / cache_name, track_id) for track_id in track_ids - known.keys()}
             self.failures = {
                 key: expiry for key, expiry in self.failures.items() if expiry > now
             }
             queued = missing - self.pending - self.failures.keys()
-            if queued:
+            if queued and not paused:
                 self.pending.update(queued)
                 for cache, track_id in sorted(queued):
                     self.worker.submit(self.collect, cache, track_id, token)
-            return len(missing & self.pending)
+            return len(missing) if paused else len(missing & self.pending)
 
     def collect(self, cache: Path, track_id: str, token: str | None):
         key = (cache, track_id)
@@ -167,6 +183,14 @@ class SpotifyReleaseIndex:
         except (OSError, httpx.HTTPError, KeyError, ValueError):
             return
         finally:
+            if token and not complete:
+                with self.request_lock:
+                    if self.rate_limit_until - time.time() > 60:
+                        try:
+                            cache.mkdir(parents=True, exist_ok=True)
+                            (cache / ".retry-until").write_text(str(self.rate_limit_until), encoding="utf-8")
+                        except OSError:
+                            pass
             with self.lock:
                 if not complete:
                     self.failures[key] = time.monotonic() + self.retry_after

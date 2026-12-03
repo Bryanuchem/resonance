@@ -1,6 +1,7 @@
 import type { ArtistPerformance } from "../api/observatory";
 
 const numbers = new Intl.NumberFormat();
+const retryTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 export function ObservatoryReleaseProgress({ artists, indexing }: {
     artists: ArtistPerformance[];
@@ -8,19 +9,26 @@ export function ObservatoryReleaseProgress({ artists, indexing }: {
 }) {
     const tracked = artists.filter(({ release_tracks_total }) => !!release_tracks_total);
     if (!tracked.length) return null;
+    const pausedUntil = tracked.find(({ release_retry_at }) => !!release_retry_at)?.release_retry_at;
 
     return (
         <section className="observatory-panel observatory-release-progress" aria-labelledby="release-progress-heading">
             <h2 id="release-progress-heading">{indexing ? "Checking Spotify release dates" : "Spotify release coverage"}</h2>
             {indexing && <p>Year-filter results update as dates are verified.</p>}
+            {pausedUntil && (
+                <p role="status">
+                    Spotify paused release-date checks until {retryTime.format(new Date(pausedUntil))}.
+                    Results use the dates verified so far.
+                </p>
+            )}
             <ul>
-                {tracked.map(({ artist, release_tracks_total, release_tracks_pending, undated_tracks }) => {
+                {tracked.map(({ artist, release_tracks_total, release_tracks_pending, undated_tracks, release_retry_at }) => {
                     const total = release_tracks_total ?? 0;
                     const pending = release_tracks_pending ?? 0;
                     const checked = total - pending;
                     const verified = total - (undated_tracks ?? 0);
                     const unresolved = checked - verified;
-                    const status = pending
+                    const status = release_retry_at ? "Paused" : pending
                         ? checked ? "Checking" : "Queued"
                         : unresolved ? "Incomplete" : "Complete";
 
@@ -39,6 +47,7 @@ export function ObservatoryReleaseProgress({ artists, indexing }: {
                                 <span>{numbers.format(checked)} / {numbers.format(total)} checked</span>
                                 <span>
                                     {numbers.format(verified)} verified
+                                    {release_retry_at && ` · ${numbers.format(pending)} waiting`}
                                     {unresolved > 0 && ` · ${numbers.format(unresolved)} unresolved`}
                                 </span>
                             </div>

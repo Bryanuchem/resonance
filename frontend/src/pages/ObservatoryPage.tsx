@@ -1,4 +1,4 @@
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import {
     findArtists,
@@ -41,6 +41,13 @@ export function ObservatoryPage() {
     const searchState = useObservatory(term.length >= 2 ? search : null, 250);
     const comparisonState = useObservatory(selected.length ? compare : null, 0, retry, pollWhileIndexing);
     const results = comparisonState.status === "ready" ? comparisonState.data.artists : [];
+    const releaseRetryAt = results.find(({ release_retry_at }) => !!release_retry_at)?.release_retry_at;
+    useEffect(() => {
+        if (!releaseRetryAt) return;
+        const delay = Math.max(1_000, Date.parse(releaseRetryAt) - Date.now());
+        const timer = window.setTimeout(() => setRetry((current) => current + 1), Math.min(delay, 2_147_483_647));
+        return () => window.clearTimeout(timer);
+    }, [releaseRetryAt]);
     const indexing = comparisonState.status === "ready" && comparisonState.data.indexing === true;
     const incompleteDates = results.some(({ undated_tracks }) => !!undated_tracks);
     const noReleaseMatches = !history && !!releaseYear && results.every(({ songs }) => !songs.length);
@@ -217,7 +224,7 @@ export function ObservatoryPage() {
                             <button type="button" onClick={() => setRetry((current) => current + 1)}>Retry</button>
                         </div>
                     )}
-                    {(indexing || (!history && !!releaseYear)) && (
+                    {(indexing || (!history && (!!releaseYear || !!releaseRetryAt))) && (
                         <ObservatoryReleaseProgress artists={results} indexing={indexing} />
                     )}
                     {comparisonState.status === "ready" && noReleaseMatches && !indexing && (

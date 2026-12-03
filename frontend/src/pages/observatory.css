@@ -268,7 +268,7 @@
     background: #dcefed;
 }
 
-.observatory-release-status[data-status="Incomplete"] {
+.observatory-release-status:is([data-status="Incomplete"], [data-status="Paused"]) {
     color: #793b0a;
     background: #f9e9d2;
 }

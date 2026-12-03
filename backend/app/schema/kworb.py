@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -45,6 +45,7 @@ class KworbPerformance(BaseModel):
     undated_tracks: int | None = None
     release_tracks_total: int | None = None
     release_tracks_pending: int | None = None
+    release_retry_at: datetime | None = None
     release_cross_editions: bool = False
     release_indexing: bool = False
     observed_chart_dates: int | None = None
