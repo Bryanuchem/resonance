@@ -10,6 +10,7 @@ use([LineChart, AriaComponent, GridComponent, LegendComponent, TooltipComponent,
 
 const monthLabel = new Intl.DateTimeFormat(undefined, { month: "short", year: "numeric", timeZone: "UTC" });
 const numbers = new Intl.NumberFormat();
+const axisNumbers = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
 
 export function ObservatoryTrend({
     artists,
@@ -54,7 +55,11 @@ export function ObservatoryTrend({
                 type: "category",
                 data: months.map((month) => monthLabel.format(new Date(month))),
             },
-            yAxis: { type: "value", minInterval: 1 },
+            yAxis: {
+                type: "value",
+                minInterval: 1,
+                axisLabel: { formatter: (value: number) => axisNumbers.format(value) },
+            },
             series: series.map(({ name, counts }) => ({
                 type: "line",
                 name,

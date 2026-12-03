@@ -76,12 +76,18 @@ export function ObservatoryMetrics({ artists, chart }: {
                 <article className="observatory-panel" key={label}>
                     <h2>{label}</h2>
                     <dl>
-                        {artists.map((artist) => (
-                            <div key={artist.artist.id}>
-                                <dt>{artist.artist.name}</dt>
-                                <dd>{value(artist) == null ? "—" : exact.format(value(artist)!)}</dd>
-                            </div>
-                        ))}
+                        {artists.map((artist) => {
+                            const count = value(artist);
+                            const fullCount = count == null ? undefined : exact.format(count);
+                            return (
+                                <div key={artist.artist.id}>
+                                    <dt>{artist.artist.name}</dt>
+                                    <dd title={fullCount} aria-label={fullCount}>
+                                        {count == null ? "—" : count >= 1_000_000 ? compact.format(count) : fullCount}
+                                    </dd>
+                                </div>
+                            );
+                        })}
                     </dl>
                 </article>
             ))}

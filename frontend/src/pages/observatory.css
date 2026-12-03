@@ -208,6 +208,7 @@
     display: grid;
     gap: 0.85rem;
     min-width: 0;
+    container-type: inline-size;
 }
 
 .observatory-scope {
@@ -309,7 +310,7 @@
     color: var(--quiet);
 }
 
-@media (max-width: 60rem) {
+@container (max-width: 36rem) {
     .observatory-kpis {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
