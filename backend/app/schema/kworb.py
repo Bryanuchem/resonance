@@ -43,6 +43,7 @@ class KworbPerformance(BaseModel):
     chart_failed: int = 0
     observed_tracks: int | None = None
     undated_tracks: int | None = None
+    release_indexing: bool = False
     observed_chart_dates: int | None = None
     lead_streams: int | None = None
     feature_streams: int | None = None

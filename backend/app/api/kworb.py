@@ -59,7 +59,8 @@ def comparison(
             if results is None:
                 raise HTTPException(404, "Add a dated stream export to data/observatory-stream-history.csv.")
         else:
-            results = [kworb.snapshot(item, release_year) for item in selected]
+            results = [kworb.snapshot(item, release_year, index_releases=True) for item in selected]
+            indexing = any(result.release_indexing for result in results)
     except kworb.KworbUnavailable as error:
         raise HTTPException(502, str(error)) from error
     except httpx.HTTPError as error:

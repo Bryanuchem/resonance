@@ -18,6 +18,7 @@ const maxArtists = 6;
 const currentYear = new Date().getFullYear();
 const pastYear = currentYear - 1;
 const defaultDates = { start: `${pastYear}-01-01`, end: `${pastYear}-12-31` };
+const pollWhileIndexing = (response: { indexing?: boolean }) => response.indexing === true;
 const releaseYears = Array.from(
     { length: currentYear - 2017 + 1 },
     (_, index) => currentYear - index,
@@ -37,8 +38,9 @@ export function ObservatoryPage() {
         [selected, filters],
     );
     const searchState = useObservatory(term.length >= 2 ? search : null, 250);
-    const comparisonState = useObservatory(selected.length ? compare : null, 0, retry);
+    const comparisonState = useObservatory(selected.length ? compare : null, 0, retry, pollWhileIndexing);
     const results = comparisonState.status === "ready" ? comparisonState.data.artists : [];
+    const indexing = comparisonState.status === "ready" && comparisonState.data.indexing === true;
     const noReleaseMatches = !history && !!releaseYear && results.every(({ songs }) => !songs.length);
     const songCredits = useObservatorySongCredits(results, !history);
     const hits = searchState.status === "ready"
@@ -211,7 +213,12 @@ export function ObservatoryPage() {
                             <button type="button" onClick={() => setRetry((current) => current + 1)}>Retry</button>
                         </div>
                     )}
-                    {comparisonState.status === "ready" && noReleaseMatches && (
+                    {indexing && (
+                        <p className="observatory-coverage" role="status">
+                            Checking Spotify release dates. Release-year results update as dates are verified.
+                        </p>
+                    )}
+                    {comparisonState.status === "ready" && noReleaseMatches && !indexing && (
                         <section className="observatory-panel observatory-report-placeholder">
                             <h2>No verified Spotify release matches for {releaseYear}</h2>
                             <p>

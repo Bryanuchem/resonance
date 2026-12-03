@@ -4,30 +4,11 @@ import argparse
 import json
 import re
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
 
 import httpx
-from bs4 import BeautifulSoup, SoupStrainer
 
 from app.service import kworb
-
-
-def lookup(client, track_id):
-    try:
-        response = client.get(f"/track/{track_id}")
-        response.raise_for_status()
-        document = BeautifulSoup(response.text, "html.parser", parse_only=SoupStrainer("meta"))
-        metadata = {
-            tag.get("property") or tag.get("name"): tag.get("content")
-            for tag in document.find_all("meta")
-        }
-        album = metadata.get("music:album")
-        released = metadata.get("music:release_date")
-        if album and released:
-            return {album: date.fromisoformat(released).isoformat()}
-    except (httpx.HTTPError, ValueError):
-        return {}
-    return {}
+from app.service.spotify_releases import indexed_dates, lookup
 
 
 def main():
@@ -49,7 +30,8 @@ def main():
         document = kworb.pages.load(f"artist/{artist.id}_songs.html")
         identifiers.update(song.id for song in kworb.snapshot_ranks(document, "Song Title", kworb.TRACK_LINK))
 
-    missing = sorted(identifiers - observations.keys())
+    known = indexed_dates(kworb.DATA_DIRECTORY, identifiers)
+    missing = sorted(identifiers - known.keys())
     for track_id, alternate_id in args.same_recording:
         if track_id not in identifiers or not re.fullmatch(kworb.ID_PATTERN, alternate_id):
             parser.error("Provide a track in the selected catalogue and a valid alternate Spotify track ID.")
@@ -71,7 +53,7 @@ def main():
             observations.setdefault(track_id, {}).update(releases)
         if args.same_recording:
             save(path, observations)
-    print(f"Verified dates for {len(identifiers & observations.keys())}/{len(identifiers)} track IDs.")
+    print(f"Verified dates for {len(identifiers & indexed_dates(kworb.DATA_DIRECTORY, identifiers).keys())}/{len(identifiers)} track IDs.")
 
 
 def save(path, observations):

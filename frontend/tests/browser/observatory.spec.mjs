@@ -104,3 +104,37 @@ test("opens on the catalogue and guides users to artist search", async ({ page }
     await page.getByRole("button", { name: "Find an artist" }).click();
     await expect(page.getByRole("searchbox", { name: "Find artists" })).toBeFocused();
 });
+
+test("refreshes the release year results when indexing completes", async ({ page }) => {
+    let filteredRequests = 0;
+    await page.route("**/api/observatory/kworb/artists?*", (route) =>
+        route.fulfill({ json: [artists[0]] }),
+    );
+    await page.route("**/api/observatory/kworb/comparison?*", async (route) => {
+        const year = new URL(route.request().url()).searchParams.get("release_year");
+        if (year) filteredRequests += 1;
+        const indexing = filteredRequests < 2;
+        await route.fulfill({ json: {
+            indexing,
+            artists: [{
+                artist: artists[0], streams: indexing ? null : 42,
+                trend: [], albums: [], daily: null,
+                songs: indexing ? [] : [{
+                    id: songId, title: "New song", streams: 42, daily: null, release_date: "2026-03-04",
+                }],
+            }],
+        } });
+    });
+    await page.route("**/api/observatory/kworb/song-artists?*", (route) =>
+        route.fulfill({ json: [artists[0].name] }),
+    );
+
+    await page.goto("/observatory");
+    await page.getByRole("searchbox", { name: "Find artists" }).fill(artists[0].name);
+    await page.getByRole("button", { name: artists[0].name, exact: true }).click();
+    await expect(page.getByText("Checking Spotify release dates.", { exact: false })).toBeVisible();
+    await page.getByLabel("Song release year").selectOption("2026");
+    await page.getByRole("button", { name: "Apply filters" }).click();
+    await expect(page.getByText("New song", { exact: true })).toBeVisible();
+    expect(filteredRequests).toBe(2);
+});

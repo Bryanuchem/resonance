@@ -4,6 +4,10 @@ Keep reusable repository maintenance and development scripts here.
 
 ## Observatory release dates
 
+Observatory indexes missing Spotify release dates when you add an artist in
+Catalogue Snapshot. Use this script to prepare metadata offline or verify an
+alternate edition ahead of time.
+
 From the repository root, run this in PowerShell with backend dependencies installed:
 
 ```powershell

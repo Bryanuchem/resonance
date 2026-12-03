@@ -14,7 +14,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 from app.schema.kworb import KworbArtist, KworbMonth, KworbPerformance, KworbRank, KworbYear
-from app.service.spotify_releases import release_dates
+from app.service.spotify_releases import indexed_dates, spotify_release_index
 
 BASE_URL = "https://kworb.net/spotify/"
 RESULT_LIMIT = 10
@@ -179,16 +179,21 @@ def chart_catalogue_titles(artist):
     return {song.id: song.title for song in songs}, unambiguous
 
 
-def snapshot(artist, release_year):
+def snapshot(artist, release_year, *, index_releases=False):
     songs_document = pages.load(f"artist/{artist.id}_songs.html")
     songs = snapshot_ranks(songs_document, "Song Title", TRACK_LINK)
     daily = total = lead = feature = None
     albums = []
     albums_as_of = None
     undated_tracks = None
-    if release_year is not None:
-        dates = release_dates(DATA_DIRECTORY)
+    release_indexing = False
+    if index_releases or release_year is not None:
+        track_ids = {song.id for song in songs}
+        dates = indexed_dates(DATA_DIRECTORY, track_ids)
+        if index_releases:
+            release_indexing = spotify_release_index.status(DATA_DIRECTORY, track_ids, dates)
         undated_tracks = sum(song.id not in dates for song in songs)
+    if release_year is not None:
         songs = [
             song.model_copy(update={"release_date": dates[song.id]})
             for song in songs
@@ -221,6 +226,7 @@ def snapshot(artist, release_year):
         albums_as_of=albums_as_of, songs=songs[:RESULT_LIMIT], albums=albums[:RESULT_LIMIT],
         trend=[],
         observed_tracks=len(songs), undated_tracks=undated_tracks,
+        release_indexing=release_indexing,
         lead_streams=lead, feature_streams=feature,
     )
 

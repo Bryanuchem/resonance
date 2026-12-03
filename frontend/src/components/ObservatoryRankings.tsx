@@ -60,7 +60,7 @@ export function ObservatoryRankings({
                         </div>
                         {result.daily !== null && <p>{numbers.format(result.daily)} daily streams</p>}
                         {result.songs_as_of && <p>Songs snapshot · {result.songs_as_of}</p>}
-                        {!!result.undated_tracks && (
+                        {!!result.undated_tracks && !result.release_indexing && (
                             <p>{result.undated_tracks} catalogue tracks have no verified Spotify date.</p>
                         )}
                         <Ranking

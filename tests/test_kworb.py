@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.service import kworb
+from app.service import spotify_releases
 from app.service import stream_history
 
 
@@ -54,6 +55,40 @@ def test_snapshot_and_chart_reject_filters_for_other_metrics():
     endpoint = "/api/observatory/kworb/comparison?artist=0000000000000000000001"
     assert client.get(f"{endpoint}&start=2023-01-01").status_code == 400
     assert client.get(f"{endpoint}&view=chart&start=2023-01-01&end=2023-12-31&release_year=2022").status_code == 400
+
+
+def test_unfiltered_snapshot_indexes_new_artist_for_later_year_filter(tmp_path, monkeypatch):
+    track_id = "0000000000000000000001"
+    sample = BeautifulSoup(f"""
+        <table><tr><th>Song Title</th><th>Streams</th><th>Daily</th></tr>
+        <tr><td><a href="https://open.spotify.com/track/{track_id}">New song</a></td>
+        <td>42</td><td>3</td></tr></table>
+        <table><tr><th>As lead</th></tr><tr><td>Streams</td><td>42</td></tr></table>
+    """, "html.parser")
+    index = spotify_releases.SpotifyReleaseIndex()
+    monkeypatch.setattr(kworb, "DATA_DIRECTORY", tmp_path)
+    monkeypatch.setattr(kworb, "spotify_release_index", index)
+    monkeypatch.setattr(kworb.pages, "load", lambda _: sample)
+    calls = []
+
+    def lookup(_client, identifier):
+        calls.append(identifier)
+        return {"release": "2026-03-04"}
+
+    monkeypatch.setattr(spotify_releases, "lookup", lookup)
+    artist = kworb.KworbArtist(id="artist", name="Artist")
+    try:
+        initial = kworb.snapshot(artist, None, index_releases=True)
+        assert initial.release_indexing
+        assert initial.streams == 42
+    finally:
+        index.worker.shutdown()
+        index.client.close()
+
+    filtered = kworb.snapshot(artist, 2026, index_releases=True)
+    assert not filtered.release_indexing
+    assert filtered.songs[0].release_date == date(2026, 3, 4)
+    assert calls == [track_id]
 
 
 def test_chart_totals_include_tracks_beyond_the_first_three(tmp_path, monkeypatch):

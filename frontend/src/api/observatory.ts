@@ -26,6 +26,7 @@ export interface ArtistPerformance {
     chart_failed?: number;
     observed_tracks?: number | null;
     undated_tracks?: number | null;
+    release_indexing?: boolean;
     observed_chart_dates?: number | null;
     lead_streams?: number | null;
     feature_streams?: number | null;
