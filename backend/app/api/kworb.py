@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 from app.schema.kworb import KworbArtist, KworbComparison
 from app.service import kworb
+from app.service.stream_history import historical_streams
 
 router = APIRouter(prefix="/observatory/kworb", tags=["Observatory"])
 
@@ -21,28 +22,38 @@ def artists(q: Annotated[str, Query(min_length=2, max_length=100)]) -> list[Kwor
 @router.get("/comparison")
 def comparison(
     artist: Annotated[list[str], Query(min_length=1, max_length=6)],
-    view: Literal["snapshot", "chart"] = "snapshot",
+    view: Literal["snapshot", "chart", "history"] = "snapshot",
     market: Literal["Global", "NG", "US", "GB", "CA", "ZA", "FR", "DE"] = "Global",
     frequency: Literal["weekly", "daily"] = "weekly",
     start: date | None = None,
     end: date | None = None,
     release_year: Annotated[int | None, Query(ge=2017, le=date.today().year)] = None,
 ) -> KworbComparison:
-    if view == "chart" and (not start or not end or start > end):
-        raise HTTPException(400, "Choose a valid chart start and end date.")
+    if view != "snapshot" and (not start or not end or start > end):
+        raise HTTPException(400, "Choose a valid start and end date.")
     if view == "snapshot" and (start or end):
         raise HTTPException(400, "Catalogue snapshots have no historical date range.")
     if view == "chart" and release_year:
-        raise HTTPException(400, "Release year is available in the catalogue snapshot.")
+        raise HTTPException(400, "Release year is available for snapshots and imported stream history.")
     try:
         index = kworb.artist_index()
         selected = [index[identifier] for identifier in dict.fromkeys(artist) if identifier in index]
+        indexing = False
         if view == "chart":
-            results = [kworb.chart_history(item, market, start, end, frequency) for item in selected]
+            histories = [kworb.chart_history(item, market, start, end, frequency) for item in selected]
+            results = [result for result, _ in histories]
+            indexing = any(active for _, active in histories)
+        elif view == "history":
+            try:
+                results = historical_streams(selected, start, end, release_year)
+            except (OSError, TypeError, ValueError) as error:
+                raise HTTPException(422, "Check the format of the historical stream CSV.") from error
+            if results is None:
+                raise HTTPException(404, "Add a dated stream export to data/observatory-stream-history.csv.")
         else:
             results = [kworb.snapshot(item, release_year) for item in selected]
     except kworb.KworbUnavailable as error:
         raise HTTPException(502, str(error)) from error
     except httpx.HTTPError as error:
         raise HTTPException(502, "Kworb is temporarily unavailable. Try again shortly.") from error
-    return KworbComparison(artists=results)
+    return KworbComparison(artists=results, indexing=indexing)

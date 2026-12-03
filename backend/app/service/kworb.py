@@ -1,8 +1,12 @@
+import json
+import os
 import re
 import threading
 import time
 from collections import Counter, OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import httpx
@@ -11,8 +15,12 @@ from bs4 import BeautifulSoup
 from app.schema.kworb import KworbArtist, KworbMonth, KworbPerformance, KworbRank
 
 BASE_URL = "https://kworb.net/spotify/"
-TRACK_SAMPLE_SIZE = 3
 RESULT_LIMIT = 10
+DATA_DIRECTORY = Path(os.getenv(
+    "RESONANCE_OBSERVATORY_DATA_DIR", str(Path(__file__).resolve().parents[3] / "data"),
+))
+CACHE_DIRECTORY = DATA_DIRECTORY / "kworb-chart"
+CHART_CACHE_SECONDS = 24 * 60 * 60
 CACHE_TTL = 900
 CACHE_SIZE = 24
 ID_PATTERN = r"[A-Za-z0-9]{22}"
@@ -176,15 +184,15 @@ def snapshot(artist, release_year):
     return KworbPerformance(
         artist=artist, streams=total, daily=daily, songs_as_of=snapshot_date(songs_document),
         albums_as_of=albums_as_of, songs=songs[:RESULT_LIMIT], albums=albums[:RESULT_LIMIT],
-        trend=[], chart_sample=[],
+        trend=[],
     )
 
 
-def chart_candidates(artist, market, start, end):
+def chart_candidates(artist, market):
     table = required_table(pages.load(f"artist/{artist.id}.html"), "Peak Date")
     headers = [text(cell) for cell in table.find_all("th")]
     if market not in headers:
-        return []
+        return {}
     market_column = headers.index(market)
     results = {}
     for cells in rows(table):
@@ -193,12 +201,8 @@ def chart_candidates(artist, market, start, end):
         anchor = cells[1].find("a", href=True)
         match = TRACK_LINK.search(urlsplit(anchor["href"]).path) if anchor else None
         if match:
-            peak = parse_date(text(cells[0]))
-            in_window = peak is not None and start <= peak <= end
-            results[match[1]] = (text(cells[1]), number(cells[2]) or 0, in_window)
-    return sorted(results.items(), key=lambda item: (
-        not item[1][2], -item[1][1], item[0],
-    ))[:TRACK_SAMPLE_SIZE]
+            results[match[1]] = text(cells[1])
+    return results
 
 
 def chart_dates(document, market, start, end, frequency):
@@ -222,14 +226,73 @@ def chart_dates(document, market, start, end, frequency):
             yield day, streams
 
 
+class ChartIndex:
+    def __init__(self):
+        self.worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="kworb-chart")
+        self.jobs = {}
+        self.lock = threading.Lock()
+
+    def path(self, identifier, market, frequency):
+        return CACHE_DIRECTORY / f"{identifier}-{market}-{frequency}.json"
+
+    def collect(self, identifiers, market, frequency):
+        CACHE_DIRECTORY.mkdir(parents=True, exist_ok=True)
+        failures = 0
+        for identifier in identifiers:
+            path = self.path(identifier, market, frequency)
+            if path.exists() and time.time() - path.stat().st_mtime < CHART_CACHE_SECONDS:
+                continue
+            try:
+                track = pages.load(f"track/{identifier}.html")
+                observed = chart_dates(track, market, date.min, date.max, frequency)
+                records = [(day.isoformat(), streams) for day, streams in observed]
+                temporary = path.with_suffix(".tmp")
+                temporary.write_text(json.dumps(records), encoding="utf-8")
+                temporary.replace(path)
+            except (httpx.HTTPError, KworbUnavailable, OSError):
+                failures += 1
+                if failures >= 3:
+                    break
+            time.sleep(0.5)
+
+    def status(self, artist_id, identifiers, market, frequency):
+        key = (artist_id, market, frequency)
+        with self.lock:
+            job = self.jobs.get(key)
+            if job is None or (job.done() and time.monotonic() - job.finished_at > 300):
+                if all(
+                    (path := self.path(identifier, market, frequency)).exists()
+                    and time.time() - path.stat().st_mtime < CHART_CACHE_SECONDS
+                    for identifier in identifiers
+                ):
+                    return False
+                job = self.worker.submit(self.collect, identifiers, market, frequency)
+                job.finished_at = float("inf")
+                job.add_done_callback(lambda result: setattr(result, "finished_at", time.monotonic()))
+                self.jobs[key] = job
+            return not job.done()
+
+
+chart_index = ChartIndex()
+
+
 def chart_history(artist, market, start, end, frequency):
     trend = Counter()
     songs = []
-    sample = []
-    for identifier, (title, _, _) in chart_candidates(artist, market, start, end):
-        sample.append(title)
-        track = pages.load(f"track/{identifier}.html")
-        observations = list(chart_dates(track, market, start, end, frequency))
+    candidates = chart_candidates(artist, market)
+    indexing = chart_index.status(artist.id, candidates, market, frequency)
+    indexed = 0
+    first_day, last_day = start.isoformat(), end.isoformat()
+    for identifier, title in candidates.items():
+        path = chart_index.path(identifier, market, frequency)
+        if not path.exists():
+            continue
+        records = json.loads(path.read_text(encoding="utf-8"))
+        indexed += 1
+        observations = [
+            (date.fromisoformat(day), streams) for day, streams in records
+            if first_day <= day <= last_day
+        ]
         if observations:
             songs.append(KworbRank(
                 id=identifier, title=title, streams=sum(value for _, value in observations),
@@ -237,8 +300,11 @@ def chart_history(artist, market, start, end, frequency):
         for day, value in observations:
             trend[day.replace(day=1)] += value
 
-    return KworbPerformance(
-        artist=artist, streams=sum(trend.values()) if trend else None, chart_sample=sample,
-        songs=sorted(songs, key=lambda song: (-song.streams, song.title)), albums=[],
+    result = KworbPerformance(
+        artist=artist, streams=sum(trend.values()) if trend else None,
+        chart_tracks=len(candidates), chart_indexed=indexed,
+        chart_failed=0 if indexing else len(candidates) - indexed,
+        songs=sorted(songs, key=lambda song: (-song.streams, song.title))[:RESULT_LIMIT], albums=[],
         trend=[KworbMonth(month=month, streams=value) for month, value in sorted(trend.items())],
     )
+    return result, indexing

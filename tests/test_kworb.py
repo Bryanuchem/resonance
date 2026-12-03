@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.service import kworb
+from app.service import stream_history
 
 
 def test_freq_and_market_observations_keep_chart_periods_separate():
@@ -41,3 +42,41 @@ def test_snapshot_and_chart_reject_filters_for_other_metrics():
     endpoint = "/api/observatory/kworb/comparison?artist=0000000000000000000001"
     assert client.get(f"{endpoint}&start=2023-01-01").status_code == 400
     assert client.get(f"{endpoint}&view=chart&start=2023-01-01&end=2023-12-31&release_year=2022").status_code == 400
+
+
+def test_chart_totals_include_tracks_beyond_the_first_three(tmp_path, monkeypatch):
+    artist = kworb.KworbArtist(id="artist", name="Artist")
+    tracks = {str(index): f"Song {index}" for index in range(1, 6)}
+    monkeypatch.setattr(kworb, "CACHE_DIRECTORY", tmp_path)
+    monkeypatch.setattr(kworb, "chart_candidates", lambda *_: tracks)
+    for track in tracks:
+        path = kworb.chart_index.path(track, "Global", "weekly")
+        path.write_text(f'[["2023-01-05",{track}],["2024-01-04",100]]', encoding="utf-8")
+
+    result, indexing = kworb.chart_history(
+        artist, "Global", date(2023, 1, 1), date(2023, 12, 31), "weekly",
+    )
+    assert not indexing
+    assert result.chart_indexed == result.chart_tracks == 5
+    assert result.streams == 15
+    assert [song.streams for song in result.songs] == [5, 4, 3, 2, 1]
+
+
+def test_imported_history_ranks_songs_and_albums_with_independent_filters(tmp_path, monkeypatch):
+    source = tmp_path / "stream-history.csv"
+    source.write_text(
+        "date,artist_id,item_type,item_id,title,streams,release_year\n"
+        "2023-01-01,artist,song,one,First,25,2022\n"
+        "2023-01-02,artist,song,one,First,30,2022\n"
+        "2023-01-03,artist,song,two,Second,100,2023\n"
+        "2023-01-01,artist,album,album,Album,70,2022\n"
+        "2024-01-01,artist,album,album,Album,80,2022\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(stream_history, "HISTORY_FILE", source)
+    results = stream_history.historical_streams(
+        [kworb.KworbArtist(id="artist", name="Artist")],
+        date(2023, 1, 1), date(2023, 12, 31), 2022,
+    )
+    assert results[0].streams == results[0].songs[0].streams == 55
+    assert results[0].albums[0].streams == 70

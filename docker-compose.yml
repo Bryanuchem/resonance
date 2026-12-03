@@ -8,6 +8,7 @@ services:
             RESONANCE_HISTORY_INBOX: /history/imports
             RESONANCE_HISTORY_DATABASE: /history/data/time-capsule.sqlite3
             RESONANCE_OBSERVATORY_DATASET: /history/data/observatory.parquet
+            RESONANCE_OBSERVATORY_DATA_DIR: /history/data
             RESONANCE_HISTORY_IMPORT_HOUR: "${RESONANCE_HISTORY_IMPORT_HOUR:-4}"
             RESONANCE_HISTORY_IMPORT_TIMEZONE: "${RESONANCE_HISTORY_IMPORT_TIMEZONE:-UTC}"
         volumes:

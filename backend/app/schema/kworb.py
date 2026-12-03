@@ -29,8 +29,11 @@ class KworbPerformance(BaseModel):
     songs: list[KworbRank]
     albums: list[KworbRank]
     trend: list[KworbMonth]
-    chart_sample: list[str]
+    chart_tracks: int = 0
+    chart_indexed: int = 0
+    chart_failed: int = 0
 
 
 class KworbComparison(BaseModel):
     artists: list[KworbPerformance]
+    indexing: bool = False
