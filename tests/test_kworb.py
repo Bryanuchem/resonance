@@ -62,6 +62,7 @@ def test_chart_totals_include_tracks_beyond_the_first_three(tmp_path, monkeypatc
     assert result.chart_indexed == result.chart_tracks == 5
     assert result.streams == 15
     assert result.observed_tracks == 5
+    assert result.observed_chart_dates == 1
     assert (result.lead_streams, result.feature_streams) == (10, 5)
     assert [song.streams for song in result.songs] == [5, 4, 3, 2, 1]
     assert result.songs[0].credit == "feature"
@@ -73,6 +74,7 @@ def test_chart_totals_include_tracks_beyond_the_first_three(tmp_path, monkeypatc
     assert not indexing
     assert [(entry.year, entry.streams) for entry in result.years] == [(2023, 15), (2024, 500)]
     assert result.years[1].songs[0].streams == 100
+    assert result.observed_chart_dates == 2
 
 
 def test_published_credits_are_taken_from_the_artists_line_only():

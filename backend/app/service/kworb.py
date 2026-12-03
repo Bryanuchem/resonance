@@ -321,6 +321,7 @@ def chart_history(artist, market, start, end, frequency):
     songs = []
     yearly_songs = defaultdict(list)
     credits = Counter()
+    observed_dates = set()
     candidates = chart_candidates(artist, market)
     indexing = chart_index.status(artist.id, candidates, market, frequency)
     indexed = 0
@@ -338,6 +339,7 @@ def chart_history(artist, market, start, end, frequency):
         credit = "feature" if title.startswith("*") else "lead"
         song_years = Counter()
         for day, value in observations:
+            observed_dates.add(day)
             trend[day.replace(day=1)] += value
             song_years[day.year] += value
         if song_years:
@@ -365,6 +367,7 @@ def chart_history(artist, market, start, end, frequency):
         songs=display_ranks(songs), albums=[],
         trend=[KworbMonth(month=month, streams=value) for month, value in sorted(trend.items())],
         observed_tracks=len(songs), lead_streams=credits["lead"], feature_streams=credits["feature"],
+        observed_chart_dates=len(observed_dates),
         years=[
             KworbYear(year=year, streams=sum(song.streams for song in entries), songs=display_ranks(entries))
             for year, entries in sorted(yearly_songs.items())

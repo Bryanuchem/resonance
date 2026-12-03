@@ -83,10 +83,10 @@ export function ObservatoryMetrics({ artists, chart }: {
     chart: boolean;
 }) {
     const rows = [
-        { label: chart ? "Observed chart streams" : "Reported streams", value: (row: ArtistPerformance) => row.streams },
-        { label: chart ? "Songs with observations" : "Songs in result", value: (row: ArtistPerformance) => row.observed_tracks },
-        { label: "Lead streams", value: (row: ArtistPerformance) => row.streams == null ? null : row.lead_streams },
-        { label: "Featured streams", value: (row: ArtistPerformance) => row.streams == null ? null : row.feature_streams },
+        { label: chart ? "Top 200 chart streams" : "Reported streams", value: (row: ArtistPerformance) => row.streams },
+        { label: chart ? "Songs with chart counts" : "Songs in result", value: (row: ArtistPerformance) => row.observed_tracks },
+        { label: chart ? "Lead chart streams" : "Lead streams", value: (row: ArtistPerformance) => row.streams == null ? null : row.lead_streams },
+        { label: chart ? "Featured chart streams" : "Featured streams", value: (row: ArtistPerformance) => row.streams == null ? null : row.feature_streams },
     ];
     return (
         <section className="observatory-kpis" aria-label="Key metrics">
@@ -125,10 +125,10 @@ const percentage = new Intl.NumberFormat(undefined, {
     maximumFractionDigits: 1,
 });
 
-function CreditShare({ artists }: { artists: ArtistPerformance[] }) {
+function CreditShare({ artists, chart }: { artists: ArtistPerformance[]; chart: boolean }) {
     return (
         <section className="observatory-panel observatory-credit-share">
-            <h2>Lead vs featured streams</h2>
+            <h2>{chart ? "Lead vs featured chart streams" : "Lead vs featured streams"}</h2>
             <div className="observatory-credit-key" aria-hidden="true">
                 <span>Lead</span>
                 <span>Featured</span>
@@ -190,9 +190,9 @@ export function ObservatoryVisuals({
 
     return (
         <div className="observatory-visual-grid">
-            <CreditShare artists={artists} />
+            <CreditShare artists={artists} chart={chart} />
             {chart ? (
-                <Visual title="Streams by calendar year" option={{
+                <Visual title="Chart streams by calendar year" option={{
                     grid, legend: { top: 4 }, xAxis: { type: "category", data: years },
                     yAxis: countAxis,
                     series: artists.map((row) => ({
@@ -222,7 +222,7 @@ export function ObservatoryYearRankings({ artists, credits }: {
     return (
         <section className="observatory-panel">
             <h2>Top songs by calendar year</h2>
-            <p>Each column ranks streams observed within the selected dates for that year.</p>
+            <p>Each column ranks published chart streams within the selected dates for that year.</p>
             {artists.map(({ artist, years }) => (
                 <div key={artist.id} className="observatory-year-block">
                     <h3>{artist.name}</h3>

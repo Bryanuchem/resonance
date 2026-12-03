@@ -53,6 +53,8 @@ export function ObservatoryPage() {
     const comparisonState = useObservatory(selected.length ? compare : null, 0, retry, polling);
     const results = comparisonState.status === "ready" ? comparisonState.data.artists : [];
     const indexing = comparisonState.status === "ready" && comparisonState.data.indexing === true;
+    const withoutChartData = results.filter((result) => result.streams === null);
+    const emptyChart = chart && !indexing && results.length > 0 && withoutChartData.length === results.length;
     const songCredits = useObservatorySongCredits(results, !history && !indexing);
     const hits = searchState.status === "ready"
         ? searchState.data.filter((hit) => !selected.some((artist) => artist.id === hit.id))
@@ -219,17 +221,27 @@ export function ObservatoryPage() {
                             {filters.start} through {filters.end}
                         </p>
                     )}
-                    {comparisonState.status === "ready" && <p className="observatory-coverage">
-                        {chart
-                            ? "All songs Kworb lists for the selected market. Missing chart observations are unknown. The dates filter the same track set."
-                            : history
+                    {chart && selected.length > 0 && (
+                        <aside className="observatory-chart-method" aria-label="Chart data coverage">
+                            <strong>Spotify Top 200 chart streams only</strong>
+                            <p>
+                                Counts cover published chart dates while songs were in the selected market’s Top 200.
+                                Spotify filters chart-eligible streams. Off-chart streams are unknown here.
+                            </p>
+                            <a href="https://support.spotify.com/artists/article/understanding-spotify-charts/">
+                                Spotify chart methodology ↗
+                            </a>
+                        </aside>
+                    )}
+                    {!chart && comparisonState.status === "ready" && <p className="observatory-coverage">
+                        {history
                                 ? "Dated song and album stream counts from your local export. Song totals and album rankings use separate records."
                                 : "Cumulative and daily figures from Kworb snapshots. Release-year filtering covers matched lead-artist songs."}
                     </p>}
                     {!selected.length && (
                         <section className="observatory-panel observatory-report-placeholder">
                             <h2>Choose an artist to explore</h2>
-                            <p>Search for one artist, or add more for a side-by-side comparison.</p>
+                            <p>Use the artist search to build a report for one or more artists.</p>
                             <button type="button" onClick={() => document.getElementById("observatory-search")?.focus()}>
                                 Find an artist
                             </button>
@@ -264,22 +276,25 @@ export function ObservatoryPage() {
                     {comparisonState.status === "ready" && (
                         <>
                             {results.length === 1 && <h2 className="observatory-report-artist">{results[0].artist.name}</h2>}
-                            <ObservatoryMetrics artists={results} chart={chart} />
-                            {chart && (
+                            {!emptyChart && <ObservatoryMetrics artists={results} chart={chart} />}
+                            {chart && !emptyChart && (
                                 <div className="observatory-index-status" aria-label="Chart coverage">
                                     {comparisonState.data.artists.map((result) => (
                                         <p key={result.artist.id}>
                                             {results.length > 1 && <strong>{result.artist.name} · </strong>}
-                                            {result.chart_indexed ?? 0} / {result.chart_tracks ?? 0} chart histories indexed
+                                            {result.chart_indexed ?? 0} / {result.chart_tracks ?? 0} Kworb track pages checked
+                                            {result.observed_chart_dates != null && (
+                                                <> · {result.observed_chart_dates} {filters.frequency === "weekly" ? "weeks" : "days"} with data</>
+                                            )}
                                         </p>
                                     ))}
                                 </div>
                             )}
-                            {chart && !indexing && results.some((result) => result.streams === null) && (
+                            {chart && !indexing && !emptyChart && withoutChartData.length > 0 && (
                                 <p className="observatory-coverage">
                                     No {markets[filters.market as keyof typeof markets]} {filters.frequency} chart
                                     observations in this period for{" "}
-                                    {results.filter((result) => result.streams === null).map(({ artist }) => artist.name).join(", ")}.
+                                    {withoutChartData.map(({ artist }) => artist.name).join(", ")}.
                                 </p>
                             )}
                             {comparisonState.data.indexing ? (
@@ -287,6 +302,23 @@ export function ObservatoryPage() {
                                     Indexing Kworb track histories. First-time indexing can take several minutes.
                                     Rankings appear when the current indexing pass finishes.
                                 </p>
+                            ) : emptyChart ? (
+                                <section className="observatory-panel observatory-report-placeholder">
+                                    <h2>No Top 200 chart counts in this selection</h2>
+                                    <p>
+                                        Kworb returned no stream counts for {results.map(({ artist }) => artist.name).join(", ")}
+                                        {" "}on the {markets[filters.market as keyof typeof markets]} {filters.frequency} chart
+                                        during these dates.
+                                    </p>
+                                    {results.some(({ chart_failed }) => !!chart_failed) && (
+                                        <p>Some source pages could not be checked.</p>
+                                    )}
+                                    <button type="button" onClick={() =>
+                                        document.querySelector<HTMLSelectElement>(".observatory-filters select[name=market]")?.focus()
+                                    }>
+                                        Change market
+                                    </button>
+                                </section>
                             ) : (
                                 <>
                                     {dated && <ObservatoryTrend artists={comparisonState.data.artists} chart={chart} />}

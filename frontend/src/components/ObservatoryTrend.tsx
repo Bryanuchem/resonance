@@ -78,7 +78,7 @@ export function ObservatoryTrend({
 
     return (
         <section className="observatory-panel" aria-labelledby="trend-heading">
-            <h2 id="trend-heading">{chart ? "Monthly observed chart streams" : "Monthly imported song streams"}</h2>
+            <h2 id="trend-heading">{chart ? "Monthly Top 200 chart streams" : "Monthly imported song streams"}</h2>
             {months.length ? (
                 <>
                     <div className="observatory-chart" ref={surface} />

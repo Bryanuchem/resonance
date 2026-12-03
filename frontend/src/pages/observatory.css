@@ -328,6 +328,20 @@
     font-weight: 650;
 }
 
+.observatory-chart-method {
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--line);
+    border-inline-start: 3px solid var(--accent);
+    border-radius: 0.4rem;
+    background: #f7fbff;
+    font-size: 0.87rem;
+}
+
+.observatory-chart-method p {
+    margin-block: 0.25rem 0.35rem;
+    color: var(--quiet);
+}
+
 .observatory-workspace .observatory-controls {
     position: sticky;
     top: 1rem;

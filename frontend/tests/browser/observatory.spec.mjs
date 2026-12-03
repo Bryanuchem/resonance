@@ -98,9 +98,10 @@ test("keeps the artist selection while switching between Kworb filters", async (
     expect(applied.get("end")).toBe("2023-12-31");
     expect(applied.has("release_year")).toBe(false);
     expect(applied.getAll("artist")).toHaveLength(3);
-    await expect(page.getByRole("heading", { name: "Lead vs featured streams" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Lead vs featured chart streams" })).toBeVisible();
+    await expect(page.getByText("Spotify Top 200 chart streams only", { exact: true })).toBeVisible();
     await expect(page.locator(".observatory-credit-grid svg")).toHaveCount(3);
-    await expect(page.getByRole("heading", { name: "Streams by calendar year" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Chart streams by calendar year" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Highest-streamed chart tracks" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Chart index coverage" })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Top songs by calendar year" })).toBeVisible();
@@ -118,4 +119,34 @@ test("keeps the artist selection while switching between Kworb filters", async (
         };
     });
     expect(charts.occupied / charts.grid).toBeGreaterThan(0.95);
+});
+
+test("uses an empty report instead of charts when Kworb publishes no counts", async ({ page }) => {
+    await page.route((url) => url.pathname.startsWith("/api/observatory/kworb/"), async (route) => {
+        const url = new URL(route.request().url());
+        if (url.pathname.endsWith("/artists")) {
+            await route.fulfill({ json: [artists[0]] });
+            return;
+        }
+        await route.fulfill({ json: { artists: [{
+            artist: artists[0],
+            streams: null,
+            daily: null,
+            songs: [],
+            albums: [],
+            trend: [],
+            chart_tracks: 2,
+            chart_indexed: 2,
+            observed_tracks: 0,
+            observed_chart_dates: 0,
+        }] } });
+    });
+    await page.goto("/observatory");
+    await page.getByRole("button", { name: "Chart history" }).click();
+    await page.getByRole("searchbox", { name: "Find artists" }).fill(artists[0].name);
+    await page.getByRole("button", { name: artists[0].name, exact: true }).click();
+    await expect(page.getByRole("heading", { name: "No Top 200 chart counts in this selection" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Key metrics" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Change market" }).click();
+    await expect(page.getByRole("combobox", { name: "Market", exact: true })).toBeFocused();
 });

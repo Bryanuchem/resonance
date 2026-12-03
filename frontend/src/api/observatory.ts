@@ -24,6 +24,7 @@ export interface ArtistPerformance {
     chart_indexed?: number;
     chart_failed?: number;
     observed_tracks?: number | null;
+    observed_chart_dates?: number | null;
     lead_streams?: number | null;
     feature_streams?: number | null;
     years?: { year: number; streams: number; songs: RankedStream[] }[];

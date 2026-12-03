@@ -41,6 +41,7 @@ class KworbPerformance(BaseModel):
     chart_indexed: int = 0
     chart_failed: int = 0
     observed_tracks: int | None = None
+    observed_chart_dates: int | None = None
     lead_streams: int | None = None
     feature_streams: int | None = None
     years: list[KworbYear] = Field(default_factory=list)
