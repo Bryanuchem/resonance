@@ -186,13 +186,14 @@ def snapshot(artist, release_year, *, index_releases=False):
     albums = []
     albums_as_of = None
     undated_tracks = None
-    release_indexing = False
+    release_tracks_total = release_tracks_pending = None
     if index_releases or release_year is not None:
         track_ids = {song.id for song in songs}
         dates = indexed_dates(DATA_DIRECTORY, track_ids)
         if index_releases:
-            release_indexing = spotify_release_index.status(DATA_DIRECTORY, track_ids, dates)
-        undated_tracks = sum(song.id not in dates for song in songs)
+            release_tracks_total = len(track_ids)
+            release_tracks_pending = spotify_release_index.pending_count(DATA_DIRECTORY, track_ids, dates)
+        undated_tracks = len(track_ids - dates.keys())
     if release_year is not None:
         songs = [
             song.model_copy(update={"release_date": dates[song.id]})
@@ -226,7 +227,8 @@ def snapshot(artist, release_year, *, index_releases=False):
         albums_as_of=albums_as_of, songs=songs[:RESULT_LIMIT], albums=albums[:RESULT_LIMIT],
         trend=[],
         observed_tracks=len(songs), undated_tracks=undated_tracks,
-        release_indexing=release_indexing,
+        release_indexing=bool(release_tracks_pending),
+        release_tracks_total=release_tracks_total, release_tracks_pending=release_tracks_pending,
         lead_streams=lead, feature_streams=feature,
     )
 

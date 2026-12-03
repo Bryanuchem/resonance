@@ -119,6 +119,9 @@ test("refreshes the release year results when indexing completes", async ({ page
             artists: [{
                 artist: artists[0], streams: indexing ? null : 42,
                 trend: [], albums: [], daily: null,
+                release_tracks_total: 3,
+                release_tracks_pending: indexing ? 2 : 0,
+                undated_tracks: indexing ? 2 : 0,
                 songs: indexing ? [] : [{
                     id: songId, title: "New song", streams: 42, daily: null, release_date: "2026-03-04",
                 }],
@@ -132,9 +135,12 @@ test("refreshes the release year results when indexing completes", async ({ page
     await page.goto("/observatory");
     await page.getByRole("searchbox", { name: "Find artists" }).fill(artists[0].name);
     await page.getByRole("button", { name: artists[0].name, exact: true }).click();
-    await expect(page.getByText("Checking Spotify release dates.", { exact: false })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Checking Spotify release dates" })).toBeVisible();
+    await expect(page.getByRole("progressbar", { name: "Morrowfield · 1 of 3 checked · 1 verified" })).toBeVisible();
     await page.getByLabel("Song release year").selectOption("2026");
     await page.getByRole("button", { name: "Apply filters" }).click();
+    await expect(page.getByRole("heading", { name: "Checking Spotify release dates" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /no verified spotify release matches/i })).toHaveCount(0);
     await expect(page.getByText("New song", { exact: true })).toBeVisible();
     expect(filteredRequests).toBe(2);
 });

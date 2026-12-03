@@ -53,7 +53,7 @@ class SpotifyReleaseIndex:
         self.pending = set()
         self.failures = {}
 
-    def status(self, directory: Path, track_ids: set[str], known: dict[str, date]) -> bool:
+    def pending_count(self, directory: Path, track_ids: set[str], known: dict[str, date]) -> int:
         now = time.monotonic()
         with self.lock:
             missing = {(directory, track_id) for track_id in track_ids - known.keys()}
@@ -65,7 +65,7 @@ class SpotifyReleaseIndex:
                 self.pending.update(queued)
                 for directory, track_id in sorted(queued):
                     self.worker.submit(self.collect, directory, track_id)
-            return bool(missing & self.pending)
+            return len(missing & self.pending)
 
     def collect(self, directory: Path, track_id: str):
         key = (directory, track_id)

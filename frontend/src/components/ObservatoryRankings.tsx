@@ -3,11 +3,12 @@ import { ObservatorySong, type SongCredits } from "./ObservatorySong";
 
 const numbers = new Intl.NumberFormat();
 
-function Ranking({ title, entries, chart, credits }: {
+function Ranking({ title, entries, chart, credits, emptyMessage }: {
     title: string;
     entries: RankedStream[];
     chart: boolean;
     credits?: SongCredits;
+    emptyMessage?: string;
 }) {
     return (
         <div>
@@ -28,7 +29,7 @@ function Ranking({ title, entries, chart, credits }: {
                         </li>
                     ))}
                 </ol>
-            ) : <p>{chart ? "No chart observations in this period." : "No matches in the source table."}</p>}
+            ) : <p>{emptyMessage ?? (chart ? "No chart observations in this period." : "No matches in the source table.")}</p>}
         </div>
     );
 }
@@ -68,6 +69,11 @@ export function ObservatoryRankings({
                             entries={result.songs}
                             chart={chart}
                             credits={credits}
+                            emptyMessage={releaseYear && !history && result.release_indexing
+                                ? "Checking this artist’s Spotify release dates…"
+                                : releaseYear && !history && result.undated_tracks
+                                    ? "No matches among verified dates. Some tracks could not be dated."
+                                    : undefined}
                         />
                         {chart ? (
                             !!result.chart_failed && <p role="status">

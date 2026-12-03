@@ -41,6 +41,7 @@ export function ObservatoryPage() {
     const comparisonState = useObservatory(selected.length ? compare : null, 0, retry, pollWhileIndexing);
     const results = comparisonState.status === "ready" ? comparisonState.data.artists : [];
     const indexing = comparisonState.status === "ready" && comparisonState.data.indexing === true;
+    const incompleteDates = results.some(({ undated_tracks }) => !!undated_tracks);
     const noReleaseMatches = !history && !!releaseYear && results.every(({ songs }) => !songs.length);
     const songCredits = useObservatorySongCredits(results, !history);
     const hits = searchState.status === "ready"
@@ -214,13 +215,31 @@ export function ObservatoryPage() {
                         </div>
                     )}
                     {indexing && (
-                        <p className="observatory-coverage" role="status">
-                            Checking Spotify release dates. Release-year results update as dates are verified.
-                        </p>
+                        <section className="observatory-panel" aria-label="Spotify release indexing">
+                            <h2>Checking Spotify release dates</h2>
+                            <p>Release-year results are provisional while indexing is in progress.</p>
+                            {results.map(({ artist, release_tracks_total, release_tracks_pending, undated_tracks }) => {
+                                if (!release_tracks_total) return null;
+                                const checked = release_tracks_total - (release_tracks_pending ?? 0);
+                                const verified = release_tracks_total - (undated_tracks ?? 0);
+                                return (
+                                    <div key={artist.id}>
+                                        <label>
+                                            {artist.name} · {checked} of {release_tracks_total} checked · {verified} verified
+                                            <progress value={checked} max={release_tracks_total} />
+                                        </label>
+                                    </div>
+                                );
+                            })}
+                        </section>
                     )}
                     {comparisonState.status === "ready" && noReleaseMatches && !indexing && (
                         <section className="observatory-panel observatory-report-placeholder">
-                            <h2>No verified Spotify release matches for {releaseYear}</h2>
+                            <h2>
+                                {incompleteDates
+                                    ? `Spotify release coverage is incomplete for ${releaseYear}`
+                                    : `No verified Spotify release matches for ${releaseYear}`}
+                            </h2>
                             <p>
                                 The filter matches tracks by Spotify ID. Tracks without verified dates are excluded.
                             </p>

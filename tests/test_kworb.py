@@ -80,6 +80,7 @@ def test_unfiltered_snapshot_indexes_new_artist_for_later_year_filter(tmp_path, 
     try:
         initial = kworb.snapshot(artist, None, index_releases=True)
         assert initial.release_indexing
+        assert (initial.release_tracks_total, initial.release_tracks_pending) == (1, 1)
         assert initial.streams == 42
     finally:
         index.worker.shutdown()
@@ -87,6 +88,7 @@ def test_unfiltered_snapshot_indexes_new_artist_for_later_year_filter(tmp_path, 
 
     filtered = kworb.snapshot(artist, 2026, index_releases=True)
     assert not filtered.release_indexing
+    assert (filtered.release_tracks_total, filtered.release_tracks_pending) == (1, 0)
     assert filtered.songs[0].release_date == date(2026, 3, 4)
     assert calls == [track_id]
 
