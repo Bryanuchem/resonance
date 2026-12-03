@@ -174,7 +174,7 @@ export function ObservatoryPage() {
                     {comparisonState.status === "ready" && <p className="observatory-coverage">
                         {history
                                 ? "Dated song and album stream counts from your local export. Song totals and album rankings use separate records."
-                                : "Cumulative and daily figures from Kworb snapshots. Release-year filtering covers matched lead-artist songs."}
+                                : "Cumulative and daily figures from Kworb snapshots. The year filter uses the earliest verified Spotify release date for each matched track."}
                     </p>}
                     {!selected.length && (
                         <section className="observatory-panel observatory-report-placeholder">
@@ -213,11 +213,13 @@ export function ObservatoryPage() {
                     )}
                     {comparisonState.status === "ready" && noReleaseMatches && (
                         <section className="observatory-panel observatory-report-placeholder">
-                            <h2>No matches in Kworb’s {releaseYear} release list</h2>
+                            <h2>No verified Spotify release matches for {releaseYear}</h2>
                             <p>
-                                This filter matches lead-artist songs against Kworb’s most-streamed releases list.
-                                The selected artists may have other releases that the list doesn’t cover.
+                                The filter matches tracks by Spotify ID. Tracks without verified dates are excluded.
                             </p>
+                            {results.filter(({ undated_tracks }) => !!undated_tracks).map(({ artist, undated_tracks }) => (
+                                <p key={artist.id}>{artist.name} · {undated_tracks} tracks without a verified date</p>
+                            ))}
                             <button type="button" onClick={() => setFilters({ view: "snapshot", releaseYear: "" })}>
                                 Show all releases
                             </button>

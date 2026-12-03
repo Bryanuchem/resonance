@@ -15,6 +15,7 @@ class KworbRank(BaseModel):
     streams: int
     daily: int | None = None
     credit: Literal["lead", "feature"] | None = None
+    release_date: date | None = None
 
 
 class KworbMonth(BaseModel):
@@ -41,6 +42,7 @@ class KworbPerformance(BaseModel):
     chart_indexed: int = 0
     chart_failed: int = 0
     observed_tracks: int | None = None
+    undated_tracks: int | None = None
     observed_chart_dates: int | None = None
     lead_streams: int | None = None
     feature_streams: int | None = None

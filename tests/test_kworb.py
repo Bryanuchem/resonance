@@ -23,7 +23,7 @@ def test_freq_and_market_observations_keep_chart_periods_separate():
     assert not list(kworb.chart_dates(sample, "Global", start, end, "weekly"))
 
 
-def test_release_lookup_does_not_include_a_remix_or_feature_credit():
+def test_snapshot_release_filter_joins_by_id_and_uses_earliest_verified_date(tmp_path, monkeypatch):
     sample = BeautifulSoup("""
         <table><tr><th>Song Title</th><th>Streams</th><th>Daily</th></tr>
         <tr><td><a href="https://open.spotify.com/track/0000000000000000000001">Title (feat. A)</a></td>
@@ -33,8 +33,20 @@ def test_release_lookup_does_not_include_a_remix_or_feature_credit():
         <tr><td>* <a href="https://open.spotify.com/track/0000000000000000000003">Another</a></td>
         <td>300</td><td>1</td></tr></table>
     """, "html.parser")
-    results = kworb.snapshot_ranks(sample, "Song Title", kworb.TRACK_LINK, {"title", "* another"})
-    assert [(row.title, row.streams) for row in results] == [("Title (feat. A)", 2000)]
+    (tmp_path / "spotify-release-dates.json").write_text(
+        '{"0000000000000000000001": {"single": "2026-01-01", "album": "2027-01-01"},'
+        ' "0000000000000000000003": {"album": "2026-02-01"}}',
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(kworb, "DATA_DIRECTORY", tmp_path)
+    monkeypatch.setattr(kworb.pages, "load", lambda _: sample)
+    result = kworb.snapshot(kworb.KworbArtist(id="artist", name="Artist"), 2026)
+    assert [(row.streams, row.release_date) for row in result.songs] == [
+        (2000, date(2026, 1, 1)),
+        (300, date(2026, 2, 1)),
+    ]
+    assert result.undated_tracks == 1
+    assert result.streams == 2300
 
 
 def test_snapshot_and_chart_reject_filters_for_other_metrics():

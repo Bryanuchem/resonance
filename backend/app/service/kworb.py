@@ -14,6 +14,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 from app.schema.kworb import KworbArtist, KworbMonth, KworbPerformance, KworbRank, KworbYear
+from app.service.spotify_releases import release_dates
 
 BASE_URL = "https://kworb.net/spotify/"
 RESULT_LIMIT = 10
@@ -125,14 +126,7 @@ def normalized_name(value):
     return " ".join(value.replace("’", "'").split()).casefold()
 
 
-def released_songs(artist, year):
-    table = required_table(pages.load(f"songs_{year}.html"), "Artist and Title")
-    prefix = normalized_name(artist.name) + " - "
-    names = (normalized_name(text(cells[0])) for cells in rows(table))
-    return {name.removeprefix(prefix) for name in names if name.startswith(prefix)}
-
-
-def snapshot_ranks(document, heading, pattern, released=None):
+def snapshot_ranks(document, heading, pattern):
     result = []
     for cells in rows(required_table(document, heading)):
         anchor = cells[0].find("a", href=True)
@@ -143,16 +137,6 @@ def snapshot_ranks(document, heading, pattern, released=None):
         streams = number(cells[1])
         if streams is not None:
             result.append(KworbRank(id=match[1], title=title, streams=streams, daily=number(cells[2])))
-    if released is not None:
-        labels = Counter(release_title(row.title) for row in result)
-        result = [
-            row for row in result
-            if not row.title.startswith("*")
-            and (
-                normalized_name(row.title) in released
-                or (labels[release_title(row.title)] == 1 and release_title(row.title) in released)
-            )
-        ]
     return sorted(result, key=lambda row: (-row.streams, row.title))
 
 
@@ -197,12 +181,24 @@ def chart_catalogue_titles(artist):
 
 def snapshot(artist, release_year):
     songs_document = pages.load(f"artist/{artist.id}_songs.html")
-    released = released_songs(artist, release_year) if release_year else None
-    songs = snapshot_ranks(songs_document, "Song Title", TRACK_LINK, released)
+    songs = snapshot_ranks(songs_document, "Song Title", TRACK_LINK)
     daily = total = lead = feature = None
     albums = []
     albums_as_of = None
-    if released is None:
+    undated_tracks = None
+    if release_year is not None:
+        dates = release_dates(DATA_DIRECTORY)
+        undated_tracks = sum(song.id not in dates for song in songs)
+        songs = [
+            song.model_copy(update={"release_date": dates[song.id]})
+            for song in songs
+            if song.id in dates and dates[song.id].year == release_year
+        ]
+        if songs:
+            lead = sum(song.streams for song in songs if not song.title.startswith("*"))
+            feature = sum(song.streams for song in songs if song.title.startswith("*"))
+            total = lead + feature
+    else:
         totals = {
             text(cells[0]): number(cells[1])
             for cells in rows(required_table(songs_document, "As lead")) if len(cells) > 1
@@ -224,7 +220,8 @@ def snapshot(artist, release_year):
         artist=artist, streams=total, daily=daily, songs_as_of=snapshot_date(songs_document),
         albums_as_of=albums_as_of, songs=songs[:RESULT_LIMIT], albums=albums[:RESULT_LIMIT],
         trend=[],
-        observed_tracks=len(songs), lead_streams=lead, feature_streams=feature,
+        observed_tracks=len(songs), undated_tracks=undated_tracks,
+        lead_streams=lead, feature_streams=feature,
     )
 
 

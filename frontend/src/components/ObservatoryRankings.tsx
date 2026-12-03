@@ -24,6 +24,7 @@ function Ranking({ title, entries, chart, credits }: {
                                 <span style={{ width: `${entry.streams / Math.max(entries[0].streams, 1) * 100}%` }} />
                             </div>
                             {!chart && entry.daily !== null && <small>{numbers.format(entry.daily)} daily</small>}
+                            {entry.release_date && <small> · Spotify release {entry.release_date}</small>}
                         </li>
                     ))}
                 </ol>
@@ -59,8 +60,11 @@ export function ObservatoryRankings({
                         </div>
                         {result.daily !== null && <p>{numbers.format(result.daily)} daily streams</p>}
                         {result.songs_as_of && <p>Songs snapshot · {result.songs_as_of}</p>}
+                        {!!result.undated_tracks && (
+                            <p>{result.undated_tracks} catalogue tracks have no verified Spotify date.</p>
+                        )}
                         <Ranking
-                            title={releaseYear && !history ? `Songs found in Kworb’s ${releaseYear} release list` : "Songs"}
+                            title={releaseYear && !history ? `Songs with a verified ${releaseYear} Spotify release` : "Songs"}
                             entries={result.songs}
                             chart={chart}
                             credits={credits}

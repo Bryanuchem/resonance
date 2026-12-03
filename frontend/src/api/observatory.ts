@@ -9,6 +9,7 @@ export interface RankedStream {
     streams: number;
     daily: number | null;
     credit?: "lead" | "feature" | null;
+    release_date?: string | null;
 }
 
 export interface ArtistPerformance {
@@ -24,6 +25,7 @@ export interface ArtistPerformance {
     chart_indexed?: number;
     chart_failed?: number;
     observed_tracks?: number | null;
+    undated_tracks?: number | null;
     observed_chart_dates?: number | null;
     lead_streams?: number | null;
     feature_streams?: number | null;
