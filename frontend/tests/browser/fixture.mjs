@@ -9,8 +9,19 @@ export const demoTrack = {
 export async function installPlaybackFixture(page, connected = true) {
     const desk = { id: "desk", name: "Desk speakers", is_active: true, is_restricted: false };
     const phone = { id: "phone", name: "Pocket speaker", is_active: false, is_restricted: false };
-    const playingTrack = { ...demoTrack, uri: "spotify:track:Example1" };
-    const secondTrack = { ...playingTrack, title: "Night Ferry", uri: "spotify:track:Example2" };
+    const playingTrack = {
+        ...demoTrack,
+        uri: "spotify:track:Example1",
+        spotify_url: "https://open.spotify.com/track/Example1",
+        artist_url: "https://open.spotify.com/artist/ExampleArtist",
+        album_url: "https://open.spotify.com/album/ExampleAlbum",
+    };
+    const secondTrack = {
+        ...playingTrack,
+        title: "Night Ferry",
+        uri: "spotify:track:Example2",
+        spotify_url: "https://open.spotify.com/track/Example2",
+    };
     const state = {
         mode: "spotify",
         status: "playing",
@@ -23,7 +34,7 @@ export async function installPlaybackFixture(page, connected = true) {
         repeat: "off",
         device: desk,
     };
-    let saved = false;
+    const saved = new Set([secondTrack.uri]);
     const selection = {
         title: secondTrack.title,
         kind: "track",
@@ -56,11 +67,13 @@ export async function installPlaybackFixture(page, connected = true) {
         }
 
         if (path.pathname.endsWith("/music/saved")) {
+            const uri = path.searchParams.get("uri");
             if (method === "GET") {
-                return reply({ saved });
+                return reply({ saved: saved.has(uri) });
             }
 
-            saved = path.searchParams.get("saved") === "true";
+            if (path.searchParams.get("saved") === "true") saved.add(uri);
+            else saved.delete(uri);
             return route.fulfill({ status: 204 });
         }
         if (path.pathname.endsWith("/music/play")) {
@@ -69,7 +82,9 @@ export async function installPlaybackFixture(page, connected = true) {
             return route.fulfill({ status: 204 });
         }
         if (path.pathname.endsWith("/music")) {
-            return reply({ items: [selection], next_offset: null, next_cursor: null });
+            const items = path.searchParams.get("source") === "liked" && !saved.has(selection.uri)
+                ? [] : [selection];
+            return reply({ items, next_offset: null, next_cursor: null });
         }
         if (path.pathname.endsWith("/devices/transfer")) {
             state.device = { ...phone, is_active: true };

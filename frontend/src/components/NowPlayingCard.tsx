@@ -7,6 +7,14 @@ import { AlbumArtwork } from "./AlbumArtwork";
 import { FullscreenCover } from "./FullscreenCover";
 import { PlaybackStateCard } from "./PlaybackStateCard";
 
+function TrackLink({ href, children }: { href?: string | null; children: ReactNode }) {
+    return href ? (
+        <a className="track-metadata-link" href={href} target="_blank" rel="noreferrer">
+            {children}
+        </a>
+    ) : children;
+}
+
 interface NowPlayingCardProps {
     mode: ListeningMode;
     playback: NowPlaying | null;
@@ -44,7 +52,6 @@ export function NowPlayingCard({
         );
     }
 
-    const status = playback?.status === "playing" ? "Playing" : "Paused";
     const { credit, song } = formatTrackCredit(track.title, track.artist, track.artists);
 
     return (
@@ -73,16 +80,18 @@ export function NowPlayingCard({
             )}
             <div className="track-details">
                 <div className="track-summary" aria-live="polite" aria-atomic="true">
-                    <p className="playback-label">
-                        {mode === "demo" ? "Demo preview" : "Spotify now playing"}
+                    <p className={mode === "demo" ? "playback-label" : "playback-label spotify-brand"}>
+                        {mode === "demo" ? "Demo preview" : <img src="/spotify-white.png" alt="Spotify" />}
                     </p>
-                    <h2>{interlude ? "Spotify interlude" : song}</h2>
+                    <h2>
+                        {interlude ? "Spotify interlude" : <TrackLink href={track.spotify_url}>{song}</TrackLink>}
+                    </h2>
                     {interlude ? (
                         <p className="track-meta">Last track: {track.title} · {track.artist}</p>
                     ) : (
                         <>
-                            <p className="track-artist">{credit}</p>
-                            <p className="track-meta">{track.album} · {status}</p>
+                            <p className="track-artist"><TrackLink href={track.artist_url}>{credit}</TrackLink></p>
+                            <p className="track-meta"><TrackLink href={track.album_url}>{track.album}</TrackLink></p>
                         </>
                     )}
                     {mode === "demo" && (
@@ -93,29 +102,6 @@ export function NowPlayingCard({
                 </div>
                 {controls}
                 {children}
-                {track.spotify_url && !interlude && (
-                    <div className="track-links">
-                        <a
-                            className="track-link spotify-brand"
-                            href={track.spotify_url}
-                            target="_blank"
-                            rel="noreferrer"
-                        >
-                            <img src="/spotify-white.png" alt="" />
-                            Open in Spotify <span aria-hidden="true">↗</span>
-                        </a>
-                        {track.album_url && (
-                            <a className="track-link" href={track.album_url} target="_blank" rel="noreferrer">
-                                Album
-                            </a>
-                        )}
-                        {track.artist_url && (
-                            <a className="track-link" href={track.artist_url} target="_blank" rel="noreferrer">
-                                Artist
-                            </a>
-                        )}
-                    </div>
-                )}
             </div>
         </section>
     );

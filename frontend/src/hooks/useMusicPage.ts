@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { fetchMusic, type MusicPage, type MusicSource, type SearchKind } from "../api/music";
 
@@ -47,11 +47,11 @@ export function useMusicPage(open: boolean, source: MusicSource, kind: SearchKin
         };
     }, [open, source, kind, query, position]);
 
-    function reset() {
+    const reset = useCallback(() => {
         setPage(null);
         setError(null);
         setPosition({ offset: 0, cursor: null });
-    }
+    }, []);
 
     function more() {
         if (page?.next_offset != null || page?.next_cursor) {

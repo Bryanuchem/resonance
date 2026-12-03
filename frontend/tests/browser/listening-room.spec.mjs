@@ -35,6 +35,31 @@ test("shuffle, repeat and save follow confirmed playback", async ({ page }) => {
     await expect(page.getByRole("button", { name: "Save to Liked tracks" })).toBeVisible();
 });
 
+test("liked tracks can be removed and restored from the drawer", async ({ page }) => {
+    await installPlaybackFixture(page);
+    await page.goto("/?spotify=connected");
+    const room = page.getByRole("region", { name: "Now playing" });
+    const song = room.getByRole("link", { name: "After the Rain", exact: true });
+    await expect(song).toHaveAttribute("href", "https://open.spotify.com/track/Example1");
+    await expect(song).toHaveCSS("text-decoration-line", "none");
+    await expect(room.getByRole("link", { name: "The Lantern Hours", exact: true }))
+        .toHaveAttribute("href", "https://open.spotify.com/artist/ExampleArtist");
+    await expect(room.getByRole("link", { name: "Blue Windows", exact: true }))
+        .toHaveAttribute("href", "https://open.spotify.com/album/ExampleAlbum");
+    await expect(room.getByText("Playing", { exact: false })).toHaveCount(0);
+    await page.getByRole("button", { name: "Music, queue & devices" }).click();
+    await page.getByRole("button", { name: "Liked tracks", exact: true }).click();
+    const item = page.getByRole("listitem").filter({ hasText: "Night Ferry" });
+    await item.getByRole("button", { name: "Play", exact: true }).click();
+    await expect(room.getByRole("button", { name: "Remove from Liked tracks", exact: true })).toBeVisible();
+    await item.getByRole("button", { name: "Remove Night Ferry from Liked tracks" }).click();
+    await expect(item).toHaveCount(0);
+    await expect(room.getByRole("button", { name: "Save to Liked tracks", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(item).toBeVisible();
+    await expect(room.getByRole("button", { name: "Remove from Liked tracks", exact: true })).toBeVisible();
+});
+
 test("demo views fit desktop, tablet and phone and fullscreen remains accessible", async ({ page }) => {
     await installPlaybackFixture(page, false);
     await page.goto("/");

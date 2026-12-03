@@ -170,7 +170,9 @@ async def is_saved(session_id: str | None, uri: str) -> bool:
         session_id, "GET", "/me/library/contains",
         scope=SPOTIFY_LIBRARY_READ, params={"uris": uri},
     )
-    return bool(items and items[0])
+    if not isinstance(items, list) or len(items) != 1 or not isinstance(items[0], bool):
+        raise PlaybackCommandError(502, "Spotify did not return the saved status for this track.")
+    return items[0]
 
 
 async def set_saved(session_id: str | None, uri: str, saved: bool) -> None:

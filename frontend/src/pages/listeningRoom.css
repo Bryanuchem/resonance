@@ -189,18 +189,35 @@
     display: none;
 }
 
-.track-links {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.2rem 0.55rem;
-    margin-top: 0.55rem;
+.track-details .track-metadata-link {
+    color: inherit;
+    text-decoration: none;
 }
 
-.track-links .track-link {
-    color: #c8bbc8;
-    font-size: 0.8rem;
-    text-underline-offset: 0.2rem;
+.track-details .track-metadata-link:hover {
+    color: var(--accent);
+}
+
+.track-details .track-metadata-link:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 0.2rem;
+}
+
+.saved-track-button {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+    padding: 0;
+}
+
+.saved-track-button[aria-pressed="true"] {
+    color: var(--accent);
+}
+
+.saved-track-button svg {
+    inline-size: 1.2rem;
+    block-size: 1.2rem;
 }
 
 .spotify-brand {
@@ -217,11 +234,6 @@
 
 .music-drawer-body > .spotify-brand {
     margin-bottom: 0.75rem;
-}
-
-[data-view="minimal"] .track-links,
-[data-view="ambient"] .track-links {
-    justify-content: center;
 }
 
 .record {

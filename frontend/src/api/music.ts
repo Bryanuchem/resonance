@@ -57,6 +57,11 @@ export function fetchQueue(signal: AbortSignal) {
     return musicRequest<MusicItem[]>("/queue", { signal });
 }
 
+export function setTrackSaved(uri: string, saved: boolean) {
+    const params = new URLSearchParams({ uri, saved: String(saved) });
+    return musicRequest<void>(`/music/saved?${params}`, { method: "POST" });
+}
+
 export function playSelection(uri: string) {
     return postMusic("/music/play", { uri });
 }

@@ -45,8 +45,16 @@ export function ListeningRoomPage() {
     const [demoVolume, setDemoVolume] = useState<number | null>(null);
     const [demoTrack, setDemoTrack] = useState<Track | null>(null);
     const [manualDj, setManualDj] = useState(false);
+    const [libraryChanges, setLibraryChanges] = useState<ReadonlyMap<string, boolean>>(() => new Map());
+
+    function updateLibrary(uri: string, saved: boolean) {
+        setLibraryChanges((previous) => new Map(previous).set(uri, saved));
+    }
     const spotify = useSpotifyConnection();
     const connected = spotify.connection?.connected === true;
+    useEffect(() => {
+        if (!connected) setLibraryChanges((previous) => previous.size ? new Map() : previous);
+    }, [connected]);
     const mode = connected ? selectedMode : "demo";
     const nowPlaying = useNowPlaying(mode);
     const dj = mode === "spotify" && (manualDj || nowPlaying.playback?.dj === true);
@@ -172,6 +180,8 @@ export function ListeningRoomPage() {
                 demo={mode === "demo"}
                 canControl={canControl}
                 canUseLibrary={spotify.connection?.can_use_library === true}
+                libraryChanges={libraryChanges}
+                onSavedChange={updateLibrary}
                 dj={dj}
                 onDjChange={setManualDj}
                 onUpdate={() => nowPlaying.refresh(true)}
@@ -209,7 +219,12 @@ export function ListeningRoomPage() {
                             <p className="room-notice">This Spotify device does not accept remote controls.</p>
                         )}
                         {spotify.connection?.can_use_library && track?.uri?.startsWith("spotify:track:") && (
-                            <SavedTrackButton key={track.uri} uri={track.uri} />
+                            <SavedTrackButton
+                                key={track.uri}
+                                uri={track.uri}
+                                knownSaved={libraryChanges.get(track.uri)}
+                                onSavedChange={updateLibrary}
+                            />
                         )}
                     </>
                 )}

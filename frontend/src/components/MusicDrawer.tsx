@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { NowPlaying, Track } from "../api/listeningRoom";
 import {
-    fetchDevices, fetchQueue, playSelection, transferToDevice,
+    fetchDevices, fetchQueue, playSelection, setTrackSaved, transferToDevice,
     type MusicItem, type MusicSource, type SearchKind,
 } from "../api/music";
 import { spotifyLoginUrl } from "../api/spotify";
@@ -36,6 +36,8 @@ interface MusicDrawerProps {
     demo: boolean;
     canControl: boolean;
     canUseLibrary: boolean;
+    libraryChanges: ReadonlyMap<string, boolean>;
+    onSavedChange: (uri: string, saved: boolean) => void;
     dj: boolean;
     onDjChange: (enabled: boolean) => void;
     onUpdate: () => void;
@@ -44,7 +46,8 @@ interface MusicDrawerProps {
 }
 
 export function MusicDrawer({
-    playback, connected, demo, canControl, canUseLibrary, dj, onDjChange, onUpdate, onAdd, onDemoTrack,
+    playback, connected, demo, canControl, canUseLibrary, libraryChanges, onSavedChange,
+    dj, onDjChange, onUpdate, onAdd, onDemoTrack,
 }: MusicDrawerProps) {
     const [open, setOpen] = useState(() => readPreference("resonance.music-drawer") === "open");
     const [selectedSource, setSource] = useState<DrawerSource>("search");
@@ -53,13 +56,22 @@ export function MusicDrawer({
     const [revision, setRevision] = useState(0);
     const [busy, setBusy] = useState(false);
     const [feedback, setFeedback] = useState("");
+    const [removedTrack, setRemovedTrack] = useState<{ uri: string; title: string } | null>(null);
     const live = open && connected && !demo;
     const source = dj && selectedSource === "queue" ? "search" : selectedSource;
     const browse = source !== "queue" && source !== "devices";
     const music = useMusicPage(live && browse, browse ? source : "search", kind, query);
+    const resetMusic = music.reset;
+    const visibleItems = music.page?.items.filter(
+        ({ uri }) => source !== "liked" || !uri || libraryChanges.get(uri) !== false,
+    );
     const devices = useSpotifyList(live && source === "devices", fetchDevices, revision);
     const queue = useSpotifyList(live && source === "queue", fetchQueue, revision);
     const restricted = playback?.device?.is_restricted === true;
+
+    useEffect(() => {
+        if (source === "liked" && libraryChanges.size) resetMusic();
+    }, [source, libraryChanges, resetMusic]);
 
     function toggle() {
         savePreference("resonance.music-drawer", open ? "closed" : "open");
@@ -82,6 +94,21 @@ export function MusicDrawer({
             onUpdate();
         } catch (error) {
             setFeedback(error instanceof Error ? error.message : "Spotify is unavailable.");
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    async function changeLikedTrack(track: { uri: string; title: string }, saved: boolean) {
+        setBusy(true);
+        setFeedback("");
+        try {
+            await setTrackSaved(track.uri, saved);
+            onSavedChange(track.uri, saved);
+            setRemovedTrack(saved ? null : track);
+            setFeedback(saved ? `Restored “${track.title}” to Liked tracks.` : "");
+        } catch (error) {
+            setFeedback(error instanceof Error ? error.message : "Could not update Liked tracks.");
         } finally {
             setBusy(false);
         }
@@ -125,6 +152,16 @@ export function MusicDrawer({
                         </>
                     )}
                     {playbackActions && !item.playable && <small>Unavailable</small>}
+                    {source === "liked" && canUseLibrary && item.kind === "track" && uri && (
+                        <button
+                            type="button"
+                            aria-label={`Remove ${item.title} from Liked tracks`}
+                            disabled={busy}
+                            onClick={() => void changeLikedTrack({ uri, title: item.title }, false)}
+                        >
+                            Remove
+                        </button>
+                    )}
                 </div>
             </li>
         );
@@ -213,12 +250,22 @@ export function MusicDrawer({
                                     </label>
                                 </div>
                             )}
+                            {source === "liked" && removedTrack && libraryChanges.get(removedTrack.uri) === false && (
+                                <div className="music-drawer-feedback">
+                                    <span role="status">Removed “{removedTrack.title}” from Liked tracks.</span>
+                                    <button type="button" disabled={busy} onClick={() => void changeLikedTrack(removedTrack, true)}>
+                                        Undo
+                                    </button>
+                                </div>
+                            )}
                             {browse && (
                                 <>
                                     {music.error && <p role="alert">{music.error}</p>}
                                     {music.loading && <p role="status">Loading music…</p>}
-                                    {music.page && <ul>{music.page.items.map((item, i) => renderItem(item, i, true))}</ul>}
-                                    {music.page?.items.length === 0 && <p>No music found.</p>}
+                                    {!!visibleItems?.length && <ul>{visibleItems.map((item, i) => renderItem(item, i, true))}</ul>}
+                                    {visibleItems?.length === 0 && (
+                                        <p>{source === "liked" ? "No liked tracks to show." : "No music found."}</p>
+                                    )}
                                     {(music.page?.next_cursor || music.page?.next_offset != null) && (
                                         <button type="button" disabled={music.loading} onClick={music.more}>
                                             Load more
