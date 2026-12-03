@@ -10,6 +10,7 @@ import { ObservatoryRankings } from "../components/ObservatoryRankings";
 import { ObservatoryTrend } from "../components/ObservatoryTrend";
 import { ObservatoryMetrics, ObservatoryVisuals, ObservatoryYearRankings } from "../components/ObservatoryVisuals";
 import { useObservatory } from "../hooks/useObservatory";
+import { useObservatorySongCredits } from "../hooks/useObservatorySongCredits";
 
 import "./observatory.css";
 
@@ -50,6 +51,9 @@ export function ObservatoryPage() {
     );
     const searchState = useObservatory(term.length >= 2 ? search : null, 250);
     const comparisonState = useObservatory(selected.length ? compare : null, 0, retry, polling);
+    const results = comparisonState.status === "ready" ? comparisonState.data.artists : [];
+    const indexing = comparisonState.status === "ready" && comparisonState.data.indexing === true;
+    const songCredits = useObservatorySongCredits(results, !history && !indexing);
     const hits = searchState.status === "ready"
         ? searchState.data.filter((hit) => !selected.some((artist) => artist.id === hit.id))
         : [];
@@ -228,7 +232,21 @@ export function ObservatoryPage() {
                             <p>Add more artists to compare the same metric.</p>
                         </section>
                     )}
-                    {comparisonState.status === "loading" && <p role="status">Loading Kworb data…</p>}
+                    {comparisonState.status === "loading" && (
+                        <div className="observatory-loading" role="status">
+                            <p>Loading {history ? "stream history" : "Kworb data"}…</p>
+                            <div className="observatory-kpis" aria-hidden="true">
+                                {[0, 1, 2, 3].map((position) => (
+                                    <div key={position} className="observatory-panel observatory-skeleton-card">
+                                        <span /><span />
+                                    </div>
+                                ))}
+                            </div>
+                            <div className="observatory-panel observatory-skeleton-chart" aria-hidden="true">
+                                <span /><span /><span />
+                            </div>
+                        </div>
+                    )}
                     {comparisonState.status === "error" && (
                         <div role="alert">
                             <p>{comparisonState.message}</p>
@@ -237,13 +255,14 @@ export function ObservatoryPage() {
                     )}
                     {comparisonState.status === "ready" && (
                         <>
-                            <ObservatoryMetrics artists={comparisonState.data.artists} chart={chart} />
+                            {results.length === 1 && <h2 className="observatory-report-artist">{results[0].artist.name}</h2>}
+                            <ObservatoryMetrics artists={results} chart={chart} />
                             {chart && (
                                 <div className="observatory-index-status" aria-label="Chart coverage">
                                     {comparisonState.data.artists.map((result) => (
                                         <p key={result.artist.id}>
-                                            <strong>{result.artist.name}</strong>
-                                            {" · "}{result.chart_indexed ?? 0} / {result.chart_tracks ?? 0} chart histories indexed
+                                            {results.length > 1 && <strong>{result.artist.name} · </strong>}
+                                            {result.chart_indexed ?? 0} / {result.chart_tracks ?? 0} chart histories indexed
                                         </p>
                                     ))}
                                 </div>
@@ -257,14 +276,15 @@ export function ObservatoryPage() {
                                 <>
                                     {dated && <ObservatoryTrend artists={comparisonState.data.artists} chart={chart} />}
                                     {(chart || (!dated && !releaseYear)) && (
-                                        <ObservatoryVisuals artists={comparisonState.data.artists} chart={chart} />
+                                        <ObservatoryVisuals artists={results} chart={chart} credits={songCredits} />
                                     )}
-                                    {chart && <ObservatoryYearRankings artists={comparisonState.data.artists} />}
+                                    {chart && <ObservatoryYearRankings artists={results} credits={songCredits} />}
                                     <ObservatoryRankings
                                         artists={comparisonState.data.artists}
                                         chart={chart}
                                         history={history}
                                         releaseYear={releaseYear}
+                                        credits={songCredits}
                                     />
                                 </>
                             )}

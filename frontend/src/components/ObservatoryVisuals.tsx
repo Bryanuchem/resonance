@@ -1,12 +1,13 @@
 import { useEffect, useRef } from "react";
-import { BarChart, PieChart } from "echarts/charts";
+import { BarChart } from "echarts/charts";
 import { AriaComponent, GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
 import { init, use, type EChartsCoreOption } from "echarts/core";
 import { SVGRenderer } from "echarts/renderers";
 
 import type { ArtistPerformance } from "../api/observatory";
+import { displaySong, ObservatorySong, type SongCredits } from "./ObservatorySong";
 
-use([BarChart, PieChart, AriaComponent, GridComponent, LegendComponent, TooltipComponent, SVGRenderer]);
+use([BarChart, AriaComponent, GridComponent, LegendComponent, TooltipComponent, SVGRenderer]);
 
 const compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
 const exact = new Intl.NumberFormat();
@@ -43,17 +44,30 @@ function Visual({ title, option }: { title: string; option: EChartsCoreOption })
 const countAxis = { type: "value", axisLabel: { formatter: (value: number) => compact.format(value) } };
 const grid = { left: 55, top: 38, right: 20, bottom: 42 };
 
-function rankingOptions(artists: ArtistPerformance[], field: "songs" | "albums"): EChartsCoreOption {
-    const tracks = artists.flatMap((row) => row[field].slice(0, 5).map((song) => ({
-        ...song,
-        label: artists.length > 1 ? `${row.artist.name} · ${song.title}` : song.title,
-    }))).sort((left, right) => right.streams - left.streams).slice(0, 8);
+function rankingOptions(
+    artists: ArtistPerformance[],
+    field: "songs" | "albums",
+    credits: SongCredits,
+): EChartsCoreOption {
+    const tracks = artists.flatMap((row) => row[field].slice(0, 5).map((song) => {
+        const display = field === "songs" ? displaySong(song, credits) : { title: song.title, artists: "" };
+        return {
+            ...song,
+            displayTitle: display.title,
+            label: display.artists ? `${display.artists} - ${display.title}` : display.title,
+        };
+    })).sort((left, right) => right.streams - left.streams).slice(0, 8);
 
     return {
         grid: { left: 135, top: 14, right: 25, bottom: 25 },
         xAxis: countAxis,
+        tooltip: {
+            renderMode: "richText",
+            formatter: ({ dataIndex, value }: { dataIndex: number; value: number }) =>
+                `${tracks[dataIndex].label}\n${exact.format(value)} streams`,
+        },
         yAxis: {
-            type: "category", inverse: true, data: tracks.map(({ label }) => label),
+            type: "category", inverse: true, data: tracks.map(({ displayTitle }) => displayTitle),
             axisLabel: { width: 115, overflow: "truncate" },
         },
         series: [{ type: "bar", data: tracks.map(({ streams }) => streams) }],
@@ -75,36 +89,42 @@ export function ObservatoryMetrics({ artists, chart }: {
             {rows.map(({ label, value }) => (
                 <article className="observatory-panel" key={label}>
                     <h2>{label}</h2>
-                    <dl>
+                    {artists.length === 1 ? (
+                        <p className="observatory-single-metric">
+                            <MetricValue count={value(artists[0])} />
+                        </p>
+                    ) : <dl>
                         {artists.map((artist) => {
                             const count = value(artist);
-                            const fullCount = count == null ? undefined : exact.format(count);
                             return (
                                 <div key={artist.artist.id}>
                                     <dt>{artist.artist.name}</dt>
-                                    <dd title={fullCount} aria-label={fullCount}>
-                                        {count == null ? "—" : count >= 1_000_000 ? compact.format(count) : fullCount}
-                                    </dd>
+                                    <dd><MetricValue count={count} /></dd>
                                 </div>
                             );
                         })}
-                    </dl>
+                    </dl>}
                 </article>
             ))}
         </section>
     );
 }
 
+function MetricValue({ count }: { count: number | null | undefined }) {
+    if (count == null) return <span>—</span>;
+    const full = exact.format(count);
+    return <span title={full} aria-label={full}>{count >= 1_000_000 ? compact.format(count) : full}</span>;
+}
+
 export function ObservatoryVisuals({
-    artists, chart,
+    artists, chart, credits,
 }: {
     artists: ArtistPerformance[];
     chart: boolean;
+    credits: SongCredits;
 }) {
     const names = artists.map(({ artist }) => artist.name);
     const years = [...new Set(artists.flatMap((artist) => artist.years?.map(({ year }) => year) ?? []))].sort();
-    const indexed = artists.reduce((count, row) => count + (row.chart_indexed ?? 0), 0);
-    const total = artists.reduce((count, row) => count + (row.chart_tracks ?? 0), 0);
 
     return (
         <div className="observatory-visual-grid">
@@ -132,21 +152,17 @@ export function ObservatoryVisuals({
                 }} />
             )}
             <Visual title={chart ? "Highest-streamed chart tracks" : "Top songs by cumulative streams"}
-                option={rankingOptions(artists, "songs")} />
-            {chart ? (
-                <Visual title="Chart index coverage" option={{
-                    legend: { bottom: 0 },
-                    series: [{
-                        type: "pie", radius: ["45%", "70%"], center: ["50%", "46%"],
-                        data: [{ name: "Indexed", value: indexed }, { name: "Unavailable", value: total - indexed }],
-                    }],
-                }} />
-            ) : <Visual title="Top albums by cumulative streams" option={rankingOptions(artists, "albums")} />}
+                option={rankingOptions(artists, "songs", credits)} />
+            {!chart && <Visual title="Top albums by cumulative streams"
+                option={rankingOptions(artists, "albums", credits)} />}
         </div>
     );
 }
 
-export function ObservatoryYearRankings({ artists }: { artists: ArtistPerformance[] }) {
+export function ObservatoryYearRankings({ artists, credits }: {
+    artists: ArtistPerformance[];
+    credits: SongCredits;
+}) {
     if (!artists.some(({ years }) => years && years.length > 1)) return null;
     return (
         <section className="observatory-panel">
@@ -162,8 +178,7 @@ export function ObservatoryYearRankings({ artists }: { artists: ArtistPerformanc
                                 <ol>
                                     {songs.slice(0, 5).map((song) => (
                                         <li key={song.id}>
-                                            <span>{song.title.replace(/^\*\s*/, "")}</span>
-                                            <small>{song.credit === "feature" ? "Featured" : "Lead"}</small>
+                                            <ObservatorySong song={song} credits={credits} />
                                             <strong>{exact.format(song.streams)}</strong>
                                         </li>
                                     ))}

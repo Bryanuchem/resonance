@@ -50,6 +50,7 @@ def test_chart_totals_include_tracks_beyond_the_first_three(tmp_path, monkeypatc
     tracks["5"] = "* Song 5"
     monkeypatch.setattr(kworb, "CACHE_DIRECTORY", tmp_path)
     monkeypatch.setattr(kworb, "chart_candidates", lambda *_: tracks)
+    monkeypatch.setattr(kworb, "chart_catalogue_titles", lambda *_: ({}, {}))
     for track in tracks:
         path = kworb.chart_index.path(track, "Global", "weekly")
         path.write_text(f'[["2023-01-05",{track}],["2024-01-04",100]]', encoding="utf-8")
@@ -72,6 +73,17 @@ def test_chart_totals_include_tracks_beyond_the_first_three(tmp_path, monkeypatc
     assert not indexing
     assert [(entry.year, entry.streams) for entry in result.years] == [(2023, 15), (2024, 500)]
     assert result.years[1].songs[0].streams == 100
+
+
+def test_published_credits_are_taken_from_the_artists_line_only():
+    sample = BeautifulSoup("""
+        <div>Title: DIE TRYING<br>
+        Artists: <a href="../artist/0000000000000000000001.html">PARTYNEXTDOOR</a>,
+        <a href="../artist/0000000000000000000002.html">Drake</a>,
+        <a href="../artist/0000000000000000000003.html">Yebba</a><br>
+        <a href="../artist/0000000000000000000004.html">Unrelated artist</a></div>
+    """, "html.parser")
+    assert kworb.published_artists(sample) == ["PARTYNEXTDOOR", "Drake", "Yebba"]
 
 
 def test_imported_history_ranks_songs_and_albums_with_independent_filters(tmp_path, monkeypatch):

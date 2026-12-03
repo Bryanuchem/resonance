@@ -6,6 +6,7 @@ import time
 from collections import Counter, OrderedDict, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -27,6 +28,7 @@ ID_PATTERN = r"[A-Za-z0-9]{22}"
 ARTIST_LINK = re.compile(rf"/spotify/artist/({ID_PATTERN})_songs\.html$")
 TRACK_LINK = re.compile(rf"/track/({ID_PATTERN})(?:\.html)?$")
 ALBUM_LINK = re.compile(rf"/album/({ID_PATTERN})$")
+CHART_ARTIST_LINK = re.compile(rf"/artist/{ID_PATTERN}\.html$")
 SNAPSHOT_DATE = re.compile(r"Last updated:\s*(\d{4}/\d{2}/\d{2})")
 
 
@@ -161,6 +163,36 @@ def release_title(title):
 def snapshot_date(document):
     match = SNAPSHOT_DATE.search(document.get_text(" ", strip=True))
     return parse_date(match[1]) if match else None
+
+
+def published_artists(document):
+    marker = document.find(string=re.compile(r"^\s*Artists:\s*$"))
+    artists = []
+    for element in marker.next_siblings if marker is not None else ():
+        if getattr(element, "name", None) == "br":
+            break
+        if getattr(element, "name", None) == "a" and CHART_ARTIST_LINK.search(element.get("href", "")):
+            artists.append(text(element))
+    return list(dict.fromkeys(artists))
+
+
+@lru_cache(maxsize=1024)
+def song_artists(identifier):
+    return published_artists(pages.load(f"track/{identifier}.html"))
+
+
+def chart_catalogue_titles(artist):
+    try:
+        document = pages.load(f"artist/{artist.id}_songs.html")
+        songs = snapshot_ranks(document, "Song Title", TRACK_LINK)
+    except (httpx.HTTPError, KworbUnavailable):
+        return {}, {}
+
+    by_name = defaultdict(set)
+    for song in songs:
+        by_name[release_title(song.title.lstrip("* "))].add(song.title)
+    unambiguous = {name: next(iter(titles)) for name, titles in by_name.items() if len(titles) == 1}
+    return {song.id: song.title for song in songs}, unambiguous
 
 
 def snapshot(artist, release_year):
@@ -316,15 +348,25 @@ def chart_history(artist, market, start, end, frequency):
             for year, streams in song_years.items():
                 yearly_songs[year].append(song.model_copy(update={"streams": streams}))
 
+    by_id, by_name = chart_catalogue_titles(artist) if songs and not indexing else ({}, {})
+
+    def display_ranks(entries):
+        return [
+            song.model_copy(update={"title": by_id.get(
+                song.id, by_name.get(release_title(song.title.lstrip("* ")), song.title),
+            )})
+            for song in rank_songs(entries)
+        ]
+
     result = KworbPerformance(
         artist=artist, streams=sum(trend.values()) if trend else None,
         chart_tracks=len(candidates), chart_indexed=indexed,
         chart_failed=0 if indexing else len(candidates) - indexed,
-        songs=rank_songs(songs), albums=[],
+        songs=display_ranks(songs), albums=[],
         trend=[KworbMonth(month=month, streams=value) for month, value in sorted(trend.items())],
         observed_tracks=len(songs), lead_streams=credits["lead"], feature_streams=credits["feature"],
         years=[
-            KworbYear(year=year, streams=sum(song.streams for song in entries), songs=rank_songs(entries))
+            KworbYear(year=year, streams=sum(song.streams for song in entries), songs=display_ranks(entries))
             for year, entries in sorted(yearly_songs.items())
         ],
     )

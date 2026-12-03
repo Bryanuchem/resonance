@@ -1,8 +1,14 @@
 import type { ArtistPerformance, RankedStream } from "../api/observatory";
+import { ObservatorySong, type SongCredits } from "./ObservatorySong";
 
 const numbers = new Intl.NumberFormat();
 
-function Ranking({ title, entries, chart }: { title: string; entries: RankedStream[]; chart: boolean }) {
+function Ranking({ title, entries, chart, credits }: {
+    title: string;
+    entries: RankedStream[];
+    chart: boolean;
+    credits?: SongCredits;
+}) {
     return (
         <div>
             <h4>{title}</h4>
@@ -11,7 +17,7 @@ function Ranking({ title, entries, chart }: { title: string; entries: RankedStre
                     {entries.map((entry) => (
                         <li key={entry.id}>
                             <div className="observatory-rank-label">
-                                <span>{entry.title}</span>
+                                {credits ? <ObservatorySong song={entry} credits={credits} /> : <span>{entry.title}</span>}
                                 <strong>{numbers.format(entry.streams)}</strong>
                             </div>
                             <div className="observatory-bar" aria-hidden="true">
@@ -31,11 +37,13 @@ export function ObservatoryRankings({
     chart,
     history = false,
     releaseYear,
+    credits,
 }: {
     artists: ArtistPerformance[];
     chart: boolean;
     history?: boolean;
     releaseYear: string;
+    credits: SongCredits;
 }) {
     return (
         <section className="observatory-leaders" aria-labelledby="leaders-heading">
@@ -55,6 +63,7 @@ export function ObservatoryRankings({
                             title={releaseYear && !history ? `Songs found in Kworb’s ${releaseYear} release list` : "Songs"}
                             entries={result.songs}
                             chart={chart}
+                            credits={credits}
                         />
                         {chart ? (
                             !!result.chart_failed && <p role="status">

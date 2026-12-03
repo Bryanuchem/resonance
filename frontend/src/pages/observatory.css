@@ -211,6 +211,72 @@
     container-type: inline-size;
 }
 
+.observatory-loading {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.observatory-loading p {
+    margin: 0;
+    color: var(--quiet);
+}
+
+.observatory-skeleton-card span,
+.observatory-skeleton-chart span {
+    display: block;
+    height: 0.7rem;
+    width: 72%;
+    margin-block: 0.4rem 0.65rem;
+    border-radius: 0.25rem;
+    background: #e2eaf2;
+    animation: observatory-pulse 1.6s ease-in-out infinite alternate;
+}
+
+.observatory-skeleton-card span:last-child {
+    width: 51%;
+    height: 1.25rem;
+}
+
+.observatory-skeleton-chart {
+    display: grid;
+    align-content: space-around;
+    min-height: 14rem;
+}
+
+.observatory-skeleton-chart span {
+    width: 100%;
+    height: 0.2rem;
+}
+
+@keyframes observatory-pulse {
+    to { opacity: 0.5; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .observatory-skeleton-card span,
+    .observatory-skeleton-chart span {
+        animation: none;
+    }
+}
+
+.observatory-song {
+    display: grid;
+    min-width: 0;
+    gap: 0.15rem;
+}
+
+.observatory-song small {
+    color: var(--quiet);
+    font-size: 0.78rem;
+    margin: 0;
+}
+
+.observatory-year-grid li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.6rem;
+}
+
 .observatory-scope {
     margin: 0;
     font-size: 0.86rem;
@@ -249,12 +315,17 @@
     font-size: 0.78rem;
 }
 
-.observatory-kpis dd {
+.observatory-kpis dd,
+.observatory-single-metric {
     margin: 0;
     font-weight: 700;
     font-size: clamp(0.94rem, 1.4vw, 1.45rem);
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
+}
+
+.observatory-single-metric {
+    margin-top: 0.55rem;
 }
 
 .observatory-index-status {

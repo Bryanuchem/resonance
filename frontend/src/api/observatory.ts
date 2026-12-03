@@ -48,6 +48,10 @@ export function findArtists(term: string, signal: AbortSignal) {
     return getObservatory<ObservatoryArtist[]>("artists", new URLSearchParams({ q: term }), signal);
 }
 
+export function loadSongArtists(track: string, signal: AbortSignal) {
+    return getObservatory<string[]>("song-artists", new URLSearchParams({ track }), signal);
+}
+
 export function loadComparison(
     artists: ObservatoryArtist[],
     filters: ObservatoryFilters,

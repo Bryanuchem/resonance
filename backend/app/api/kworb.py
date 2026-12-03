@@ -11,6 +11,14 @@ from app.service.stream_history import historical_streams
 router = APIRouter(prefix="/observatory/kworb", tags=["Observatory"])
 
 
+@router.get("/song-artists")
+def song_artists(track: Annotated[str, Query(pattern=rf"^{kworb.ID_PATTERN}$")]) -> list[str]:
+    try:
+        return kworb.song_artists(track)
+    except (httpx.HTTPError, kworb.KworbUnavailable) as error:
+        raise HTTPException(502, "Song credits are temporarily unavailable.") from error
+
+
 @router.get("/artists")
 def artists(q: Annotated[str, Query(min_length=2, max_length=100)]) -> list[KworbArtist]:
     try:

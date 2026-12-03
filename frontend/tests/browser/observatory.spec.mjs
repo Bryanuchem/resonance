@@ -5,12 +5,17 @@ const artists = [
     { id: "b", name: "Hollow Coast" },
     { id: "c", name: "The Lantern Hours" },
 ];
+const songId = "0000000000000000000001";
 
 test("keeps the artist selection while switching between Kworb filters", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     let applied;
     await page.route((url) => url.pathname.startsWith("/api/observatory/kworb/"), async (route) => {
         const url = new URL(route.request().url());
+        if (url.pathname.endsWith("/song-artists")) {
+            await route.fulfill({ json: ["Morrowfield", "Hollow Coast"] });
+            return;
+        }
         if (url.pathname.endsWith("/artists")) {
             await route.fulfill({ json: artists.filter(({ name }) =>
                 name.toLowerCase().includes(url.searchParams.get("q").toLowerCase()),
@@ -28,7 +33,7 @@ test("keeps the artist selection while switching between Kworb filters", async (
                 songs_as_of: chart ? null : "2026-12-01",
                 albums_as_of: null,
                 trend: chart ? [{ month: "2023-01-01", streams: 9 }] : [],
-                songs: [{ id: "song", title: "Paper Moons", streams: 9, daily: 1 }],
+                songs: [{ id: songId, title: "* Paper Moons (feat. Hollow Coast)", streams: 9, daily: 1 }],
                 albums: chart ? [] : [{ id: "album", title: "Tidal Maps", streams: 9, daily: 1 }],
                 chart_tracks: 5,
                 chart_indexed: 5,
@@ -48,9 +53,12 @@ test("keeps the artist selection while switching between Kworb filters", async (
     for (const artist of artists) {
         await search.fill(artist.name.slice(0, 5));
         await page.getByRole("button", { name: artist.name, exact: true }).click();
-        await expect(page.getByRole("heading", { name: artist.name })).toBeVisible();
+        await expect(page.getByRole("heading", { name: artist.name, level: 3 })).toBeVisible();
     }
     await expect(page.getByText("Tidal Maps", { exact: true }).first()).toBeVisible();
+    const song = page.locator(".observatory-song").filter({ hasText: "Paper Moons" }).first();
+    await expect(song.getByText("Paper Moons", { exact: true })).toBeVisible();
+    await expect(song.getByText("Morrowfield ft Hollow Coast", { exact: true })).toBeVisible();
     await page.getByLabel("Song release year").selectOption("2022");
     await page.getByRole("button", { name: "Apply filters" }).click();
     await expect.poll(() => applied?.get("release_year")).toBe("2022");
@@ -69,7 +77,7 @@ test("keeps the artist selection while switching between Kworb filters", async (
     await expect(page.getByRole("heading", { name: "Lead vs featured streams" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Streams by calendar year" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Highest-streamed chart tracks" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Chart index coverage" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Chart index coverage" })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Top songs by calendar year" })).toBeVisible();
     await page.getByText("Monthly counts", { exact: true }).click();
     await expect(page.getByRole("table").getByRole("columnheader", { name: artists[2].name })).toBeVisible();
