@@ -426,6 +426,28 @@
     grid-column: 1 / -1;
 }
 
+.observatory-artist-key {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.observatory-artist-key li {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.observatory-artist-key span {
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 0.15rem;
+}
+
 .observatory-credit-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.75rem), 1fr));

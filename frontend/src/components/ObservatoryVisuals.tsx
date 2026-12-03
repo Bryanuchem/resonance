@@ -53,10 +53,12 @@ function rankingOptions(
     field: "songs" | "albums",
     credits: SongCredits,
 ): EChartsCoreOption {
-    const tracks = artists.flatMap((row) => row[field].slice(0, 5).map((song) => {
+    const tracks = artists.flatMap((row, index) => row[field].slice(0, 5).map((song) => {
         const display = field === "songs" ? displaySong(song, credits) : { title: song.title, artists: "" };
         return {
             ...song,
+            catalogueArtist: row.artist.name,
+            itemStyle: { color: colors[index] },
             displayTitle: display.title,
             label: display.artists ? `${display.artists} - ${display.title}` : display.title,
         };
@@ -68,13 +70,16 @@ function rankingOptions(
         tooltip: {
             renderMode: "richText",
             formatter: ({ dataIndex, value }: { dataIndex: number; value: number }) =>
-                `${tracks[dataIndex].label}\n${exact.format(value)} streams`,
+                `${tracks[dataIndex].label}\nCatalogue: ${tracks[dataIndex].catalogueArtist}\n${exact.format(value)} streams`,
         },
         yAxis: {
             type: "category", inverse: true, data: tracks.map(({ displayTitle }) => displayTitle),
             axisLabel: { width: 115, overflow: "truncate" },
         },
-        series: [{ type: "bar", data: tracks.map(({ streams }) => streams) }],
+        series: [{
+            type: "bar",
+            data: tracks.map(({ streams, itemStyle }) => ({ value: streams, itemStyle })),
+        }],
     };
 }
 
@@ -191,6 +196,16 @@ export function ObservatoryVisuals({
     return (
         <div className="observatory-visual-grid">
             <CreditShare artists={artists} chart={chart} />
+            {!chart && artists.length > 1 && (
+                <ul className="observatory-artist-key" aria-label="Artist colors for stream charts">
+                    {artists.map(({ artist }, index) => (
+                        <li key={artist.id}>
+                            <span aria-hidden="true" style={{ backgroundColor: colors[index] }} />
+                            {artist.name}
+                        </li>
+                    ))}
+                </ul>
+            )}
             {chart ? (
                 <Visual title="Chart streams by calendar year" option={{
                     grid, legend: { top: 4 }, xAxis: { type: "category", data: years },
@@ -203,7 +218,13 @@ export function ObservatoryVisuals({
             ) : (
                 <Visual title="Daily streams at snapshot" option={{
                     grid, xAxis: { type: "category", data: names }, yAxis: countAxis,
-                    series: [{ type: "bar", data: artists.map((row) => row.daily) }],
+                    series: [{
+                        type: "bar",
+                        data: artists.map((row, index) => ({
+                            value: row.daily,
+                            itemStyle: { color: colors[index] },
+                        })),
+                    }],
                 }} />
             )}
             <Visual title={chart ? "Highest-streamed chart tracks" : "Top songs by cumulative streams"}

@@ -39,6 +39,7 @@ export function ObservatoryPage() {
     const searchState = useObservatory(term.length >= 2 ? search : null, 250);
     const comparisonState = useObservatory(selected.length ? compare : null, 0, retry);
     const results = comparisonState.status === "ready" ? comparisonState.data.artists : [];
+    const noReleaseMatches = !history && !!releaseYear && results.every(({ songs }) => !songs.length);
     const songCredits = useObservatorySongCredits(results, !history);
     const hits = searchState.status === "ready"
         ? searchState.data.filter((hit) => !selected.some((artist) => artist.id === hit.id))
@@ -132,7 +133,7 @@ export function ObservatoryPage() {
 
                     <form
                         className="observatory-filters"
-                        key={filters.view}
+                        key={`${filters.view}-${releaseYear}`}
                         onSubmit={applyFilters}
                         onInput={(event) => {
                             event.currentTarget.querySelector<HTMLInputElement>("[name=end]")
@@ -210,7 +211,19 @@ export function ObservatoryPage() {
                             <button type="button" onClick={() => setRetry((current) => current + 1)}>Retry</button>
                         </div>
                     )}
-                    {comparisonState.status === "ready" && (
+                    {comparisonState.status === "ready" && noReleaseMatches && (
+                        <section className="observatory-panel observatory-report-placeholder">
+                            <h2>No matches in Kworb’s {releaseYear} release list</h2>
+                            <p>
+                                This filter matches lead-artist songs against Kworb’s most-streamed releases list.
+                                The selected artists may have other releases that the list doesn’t cover.
+                            </p>
+                            <button type="button" onClick={() => setFilters({ view: "snapshot", releaseYear: "" })}>
+                                Show all releases
+                            </button>
+                        </section>
+                    )}
+                    {comparisonState.status === "ready" && !noReleaseMatches && (
                         <>
                             {results.length === 1 && <h2 className="observatory-report-artist">{results[0].artist.name}</h2>}
                             <ObservatoryMetrics artists={results} chart={false} />
