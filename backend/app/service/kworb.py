@@ -14,7 +14,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 from app.schema.kworb import KworbArtist, KworbMonth, KworbPerformance, KworbRank, KworbYear
-from app.service.spotify_releases import indexed_dates, spotify_release_index
+from app.service.spotify_releases import cached_dates, indexed_dates, spotify_release_index
 
 BASE_URL = "https://kworb.net/spotify/"
 RESULT_LIMIT = 10
@@ -179,7 +179,7 @@ def chart_catalogue_titles(artist):
     return {song.id: song.title for song in songs}, unambiguous
 
 
-def snapshot(artist, release_year, *, index_releases=False):
+def snapshot(artist, release_year, *, index_releases=False, token=None):
     songs_document = pages.load(f"artist/{artist.id}_songs.html")
     songs = snapshot_ranks(songs_document, "Song Title", TRACK_LINK)
     daily = total = lead = feature = None
@@ -189,10 +189,15 @@ def snapshot(artist, release_year, *, index_releases=False):
     release_tracks_total = release_tracks_pending = None
     if index_releases or release_year is not None:
         track_ids = {song.id for song in songs}
-        dates = indexed_dates(DATA_DIRECTORY, track_ids)
+        dates = (
+            cached_dates(DATA_DIRECTORY / "spotify-recording-releases", track_ids)
+            if token else indexed_dates(DATA_DIRECTORY, track_ids)
+        )
         if index_releases:
             release_tracks_total = len(track_ids)
-            release_tracks_pending = spotify_release_index.pending_count(DATA_DIRECTORY, track_ids, dates)
+            release_tracks_pending = spotify_release_index.pending_count(
+                DATA_DIRECTORY, track_ids, dates, token,
+            )
         undated_tracks = len(track_ids - dates.keys())
     if release_year is not None:
         songs = [
@@ -229,6 +234,7 @@ def snapshot(artist, release_year, *, index_releases=False):
         observed_tracks=len(songs), undated_tracks=undated_tracks,
         release_indexing=bool(release_tracks_pending),
         release_tracks_total=release_tracks_total, release_tracks_pending=release_tracks_pending,
+        release_cross_editions=bool(token),
         lead_streams=lead, feature_streams=feature,
     )
 

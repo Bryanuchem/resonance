@@ -45,6 +45,7 @@ class KworbPerformance(BaseModel):
     undated_tracks: int | None = None
     release_tracks_total: int | None = None
     release_tracks_pending: int | None = None
+    release_cross_editions: bool = False
     release_indexing: bool = False
     observed_chart_dates: int | None = None
     lead_streams: int | None = None

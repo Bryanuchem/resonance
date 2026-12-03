@@ -177,7 +177,9 @@ export function ObservatoryPage() {
                     {comparisonState.status === "ready" && <p className="observatory-coverage">
                         {history
                                 ? "Dated song and album stream counts from your local export. Song totals and album rankings use separate records."
-                                : "Cumulative and daily figures from Kworb snapshots. The year filter uses the earliest verified Spotify release date for each matched track."}
+                                : results.some(({ release_cross_editions }) => release_cross_editions)
+                                    ? "Kworb stream counts. Release dates use the earliest match Spotify returns for the recording."
+                                    : "Kworb stream counts. Connect Spotify in the Listening Room to check earlier editions by recording ID."}
                     </p>}
                     {!selected.length && (
                         <section className="observatory-panel observatory-report-placeholder">

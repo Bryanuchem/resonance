@@ -2,13 +2,24 @@ from datetime import date
 from typing import Annotated, Literal
 
 import httpx
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
+from app.constants.spotify import SESSION_COOKIE
 from app.schema.kworb import KworbArtist, KworbComparison
-from app.service import kworb
+from app.service import kworb, spotify
 from app.service.stream_history import historical_streams
 
 router = APIRouter(prefix="/observatory/kworb", tags=["Observatory"])
+
+
+async def release_metadata_token(request: Request) -> str | None:
+    session_id = request.cookies.get(SESSION_COOKIE)
+    if not session_id or request.query_params.get("view", "snapshot") != "snapshot":
+        return None
+    try:
+        return await spotify.get_access_token(session_id)
+    except (spotify.SpotifyDisconnected, spotify.SpotifyUnavailable, httpx.HTTPError):
+        return None
 
 
 @router.get("/song-artists")
@@ -36,6 +47,7 @@ def comparison(
     start: date | None = None,
     end: date | None = None,
     release_year: Annotated[int | None, Query(ge=2017, le=date.today().year)] = None,
+    token: Annotated[str | None, Depends(release_metadata_token)] = None,
 ) -> KworbComparison:
     if view != "snapshot" and (not start or not end or start > end):
         raise HTTPException(400, "Choose a valid start and end date.")
@@ -59,7 +71,10 @@ def comparison(
             if results is None:
                 raise HTTPException(404, "Add a dated stream export to data/observatory-stream-history.csv.")
         else:
-            results = [kworb.snapshot(item, release_year, index_releases=True) for item in selected]
+            results = [
+                kworb.snapshot(item, release_year, index_releases=True, token=token)
+                for item in selected
+            ]
             indexing = any(result.release_indexing for result in results)
     except kworb.KworbUnavailable as error:
         raise HTTPException(502, str(error)) from error

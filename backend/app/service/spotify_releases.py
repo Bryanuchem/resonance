@@ -43,6 +43,42 @@ def lookup(client: httpx.Client, track_id: str) -> dict[str, str]:
     return {}
 
 
+def recording_release_date(client: httpx.Client, track_id: str, token: str) -> str | None:
+    """Find the earliest Spotify release among tracks sharing the recording's ISRC."""
+    base = "https://api.spotify.com/v1"
+    headers = {"Authorization": f"Bearer {token}"}
+    response = client.get(f"{base}/tracks/{track_id}", headers=headers)
+    response.raise_for_status()
+    track = response.json()
+    isrc = (track.get("external_ids") or {}).get("isrc")
+    if not isrc:
+        return None
+
+    dates = []
+    offset = 0
+    while True:
+        response = client.get(
+            f"{base}/search",
+            headers=headers,
+            params={"q": f"isrc:{isrc}", "type": "track", "limit": 10, "offset": offset},
+        )
+        response.raise_for_status()
+        results = response.json()["tracks"]
+        for edition in [track, *results["items"]]:
+            if (edition.get("external_ids") or {}).get("isrc") != isrc:
+                continue
+            released = (edition.get("album") or {}).get("release_date")
+            if released:
+                try:
+                    dates.append(date.fromisoformat(released))
+                except ValueError:
+                    continue
+        if not results.get("next") or not results["items"]:
+            break
+        offset += len(results["items"])
+    return min(dates).isoformat() if dates else None
+
+
 class SpotifyReleaseIndex:
     retry_after = 300
 
@@ -53,40 +89,46 @@ class SpotifyReleaseIndex:
         self.pending = set()
         self.failures = {}
 
-    def pending_count(self, directory: Path, track_ids: set[str], known: dict[str, date]) -> int:
+    def pending_count(
+        self, directory: Path, track_ids: set[str], known: dict[str, date], token: str | None = None,
+    ) -> int:
         now = time.monotonic()
+        cache_name = "spotify-recording-releases" if token else "spotify-releases"
         with self.lock:
-            missing = {(directory, track_id) for track_id in track_ids - known.keys()}
+            missing = {(directory / cache_name, track_id) for track_id in track_ids - known.keys()}
             self.failures = {
                 key: expiry for key, expiry in self.failures.items() if expiry > now
             }
             queued = missing - self.pending - self.failures.keys()
             if queued:
                 self.pending.update(queued)
-                for directory, track_id in sorted(queued):
-                    self.worker.submit(self.collect, directory, track_id)
+                for cache, track_id in sorted(queued):
+                    self.worker.submit(self.collect, cache, track_id, token)
             return len(missing & self.pending)
 
-    def collect(self, directory: Path, track_id: str):
-        key = (directory, track_id)
+    def collect(self, cache: Path, track_id: str, token: str | None):
+        key = (cache, track_id)
         complete = False
         try:
-            cache = directory / "spotify-releases"
             target = cache / f"{track_id}.txt"
             if not target.is_file():
-                releases = lookup(self.client, track_id)
-                if not releases:
+                if token:
+                    released = recording_release_date(self.client, track_id, token)
+                else:
+                    releases = lookup(self.client, track_id)
+                    released = min(releases.values()) if releases else None
+                if not released:
                     return
                 cache.mkdir(parents=True, exist_ok=True)
                 with NamedTemporaryFile(mode="w", dir=cache, delete=False, encoding="utf-8") as file:
                     temporary = Path(file.name)
-                    file.write(min(releases.values()))
+                    file.write(released)
                 try:
                     os.replace(temporary, target)
                 finally:
                     temporary.unlink(missing_ok=True)
             complete = True
-        except OSError:
+        except (OSError, httpx.HTTPError, KeyError, ValueError):
             return
         finally:
             with self.lock:
@@ -100,11 +142,18 @@ spotify_release_index = SpotifyReleaseIndex()
 
 def indexed_dates(directory: Path, track_ids: set[str]) -> dict[str, date]:
     dates = release_dates(directory)
+    for cache in ("spotify-releases", "spotify-recording-releases"):
+        for track_id, indexed in cached_dates(directory / cache, track_ids).items():
+            dates[track_id] = min(indexed, dates.get(track_id, indexed))
+    return dates
+
+
+def cached_dates(directory: Path, track_ids: set[str]) -> dict[str, date]:
+    dates = {}
     for track_id in track_ids:
         try:
-            path = directory / "spotify-releases" / f"{track_id}.txt"
-            indexed = date.fromisoformat(path.read_text(encoding="utf-8"))
-            dates[track_id] = min(indexed, dates.get(track_id, indexed))
+            path = directory / f"{track_id}.txt"
+            dates[track_id] = date.fromisoformat(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
     return dates

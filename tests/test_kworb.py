@@ -1,5 +1,6 @@
 from datetime import date
 
+import httpx
 from bs4 import BeautifulSoup
 from fastapi.testclient import TestClient
 
@@ -91,6 +92,27 @@ def test_unfiltered_snapshot_indexes_new_artist_for_later_year_filter(tmp_path, 
     assert (filtered.release_tracks_total, filtered.release_tracks_pending) == (1, 0)
     assert filtered.songs[0].release_date == date(2026, 3, 4)
     assert calls == [track_id]
+
+
+def test_recording_search_uses_earliest_matching_isrc_across_pages():
+    def edition(isrc, released):
+        return {"external_ids": {"isrc": isrc}, "album": {"release_date": released}}
+
+    def response(request):
+        if request.url.path.startswith("/v1/tracks/"):
+            return httpx.Response(200, json=edition("USRC12302300", "2024-06-06"))
+
+        assert request.url.params["q"] == "isrc:USRC12302300"
+        if request.url.params["offset"] == "0":
+            items = [edition("unrelated", "2020-01-01")]
+            next_page = True
+        else:
+            items = [edition("USRC12302300", "2023-10-05")]
+            next_page = None
+        return httpx.Response(200, json={"tracks": {"items": items, "next": next_page}})
+
+    with httpx.Client(transport=httpx.MockTransport(response)) as client:
+        assert spotify_releases.recording_release_date(client, "track", "test-token") == "2023-10-05"
 
 
 def test_chart_totals_include_tracks_beyond_the_first_three(tmp_path, monkeypatch):
