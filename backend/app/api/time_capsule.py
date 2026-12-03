@@ -8,7 +8,7 @@ from app.schema.time_capsule import HistoryOverview, HistoryPage
 from app.service.time_capsule import read_history, read_overview
 from app.service.time_capsule_imports import ReviewUnavailable, scan_inbox
 
-router = APIRouter(prefix="/time-capsule", tags=["time-capsule"])
+router = APIRouter(prefix="/time-capsule", tags=["Time Capsule"])
 
 
 def history_zone(zone):

@@ -8,7 +8,7 @@ from app.core.settings import settings
 from app.schema.observatory import Artist, ObservatoryComparison
 from app.service.observatory import compare_artists, search_artists
 
-router = APIRouter(prefix="/observatory", tags=["observatory"])
+router = APIRouter(prefix="/observatory", tags=["Observatory"])
 
 
 @router.get("/artists")

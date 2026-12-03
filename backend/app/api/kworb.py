@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Query
 from app.schema.kworb import KworbArtist, KworbComparison
 from app.service import kworb
 
-router = APIRouter(prefix="/observatory/kworb", tags=["observatory"])
+router = APIRouter(prefix="/observatory/kworb", tags=["Observatory"])
 
 
 @router.get("/artists")
