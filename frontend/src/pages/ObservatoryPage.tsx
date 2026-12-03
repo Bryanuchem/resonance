@@ -25,6 +25,13 @@ const markets = {
 const maxArtists = 6;
 const currentYear = new Date().getFullYear();
 const pastYear = currentYear - 1;
+const defaultDates = { start: `${pastYear}-01-01`, end: `${pastYear}-12-31` };
+const polling = (response: { indexing?: boolean }) => response.indexing === true;
+const numberFormat = new Intl.NumberFormat();
+const releaseYears = Array.from(
+    { length: currentYear - 2017 + 1 },
+    (_, index) => currentYear - index,
+);
 
 export function ObservatoryPage() {
     const [query, setQuery] = useState("");
@@ -33,14 +40,16 @@ export function ObservatoryPage() {
     const [retry, setRetry] = useState(0);
     const term = query.trim();
     const chart = filters.view === "chart";
-    const releaseYear = filters.view === "snapshot" ? filters.releaseYear : "";
+    const history = filters.view === "history";
+    const dated = filters.view !== "snapshot";
+    const releaseYear = chart ? "" : filters.releaseYear;
     const search = useCallback((signal: AbortSignal) => findArtists(term, signal), [term]);
     const compare = useCallback(
         (signal: AbortSignal) => loadComparison(selected, filters, signal),
         [selected, filters],
     );
     const searchState = useObservatory(term.length >= 2 ? search : null, 250);
-    const comparisonState = useObservatory(selected.length ? compare : null, 0, retry);
+    const comparisonState = useObservatory(selected.length ? compare : null, 0, retry, polling);
     const hits = searchState.status === "ready"
         ? searchState.data.filter((hit) => !selected.some((artist) => artist.id === hit.id))
         : [];
@@ -48,7 +57,7 @@ export function ObservatoryPage() {
     function applyFilters(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
-        if (chart) {
+        if (dated) {
             const start = String(data.get("start"));
             const end = String(data.get("end"));
             if (start > end) {
@@ -57,11 +66,11 @@ export function ObservatoryPage() {
                 input?.reportValidity();
                 return;
             }
-            setFilters({
+            setFilters(chart ? {
                 view: "chart", start, end,
                 market: String(data.get("market")),
                 frequency: String(data.get("frequency")),
-            });
+            } : { view: "history", start, end, releaseYear: String(data.get("release_year")) });
         } else {
             setFilters({ view: "snapshot", releaseYear: String(data.get("release_year")) });
         }
@@ -75,13 +84,16 @@ export function ObservatoryPage() {
             </header>
 
             <div className="observatory-views" aria-label="Observatory view" role="group">
-                <button type="button" aria-pressed={!chart} onClick={() => setFilters({
+                <button type="button" aria-pressed={!dated} onClick={() => setFilters({
                     view: "snapshot", releaseYear: "",
                 })}>Catalogue snapshot</button>
                 <button type="button" aria-pressed={chart} onClick={() => setFilters({
                     view: "chart", market: "Global", frequency: "weekly",
-                    start: `${pastYear}-01-01`, end: `${pastYear}-12-31`,
+                    ...defaultDates,
                 })}>Chart history</button>
+                <button type="button" aria-pressed={history} onClick={() => setFilters({
+                    view: "history", ...defaultDates, releaseYear: "",
+                })}>Imported stream history</button>
             </div>
 
             <section className="observatory-panel observatory-controls" aria-label="Comparison settings">
@@ -143,7 +155,7 @@ export function ObservatoryPage() {
                             ?.setCustomValidity("");
                     }}
                 >
-                    {chart ? (
+                    {dated && (
                         <>
                             <label>Chart from<input name="start" type="date" required defaultValue={filters.start} /></label>
                             <label>
@@ -155,6 +167,7 @@ export function ObservatoryPage() {
                                     defaultValue={filters.end}
                                 />
                             </label>
+                            {chart && <>
                             <label>
                                 Market
                                 <select name="market" defaultValue={filters.market}>
@@ -170,13 +183,15 @@ export function ObservatoryPage() {
                                     <option value="daily">Daily</option>
                                 </select>
                             </label>
+                            </>}
                         </>
-                    ) : (
+                    )}
+                    {!chart && (
                         <label>
                             Song release year
                             <select name="release_year" defaultValue={releaseYear}>
                                 <option value="">All releases</option>
-                                {Array.from({ length: currentYear - 2017 + 1 }, (_, index) => currentYear - index).map((year) => (
+                                {releaseYears.map((year) => (
                                     <option value={year} key={year}>{year}</option>
                                 ))}
                             </select>
@@ -188,8 +203,10 @@ export function ObservatoryPage() {
 
             <p className="observatory-coverage">
                 {chart
-                    ? "Up to three charted songs per artist, prioritizing published peak dates in your window. Streams are grouped by published chart date. Missing observations are unknown."
-                    : "Current cumulative and daily figures published by Kworb. The release-year list covers lead-artist song matches only. Album years and historic catalogue totals are unavailable."}
+                    ? "All songs Kworb lists for the selected market. Missing chart observations are unknown. The dates filter the same track set."
+                    : history
+                        ? "Dated song and album stream counts from your local export. Song totals and album rankings use separate records."
+                        : "Cumulative and daily figures from Kworb snapshots. Release-year filtering covers matched lead-artist songs."}
             </p>
             {!selected.length && (
                 <section className="observatory-panel">
@@ -206,12 +223,34 @@ export function ObservatoryPage() {
             )}
             {comparisonState.status === "ready" && (
                 <>
-                    {chart && <ObservatoryTrend artists={comparisonState.data.artists} />}
-                    <ObservatoryRankings
-                        artists={comparisonState.data.artists}
-                        chart={chart}
-                        releaseYear={releaseYear}
-                    />
+                    <section className="observatory-kpis" aria-label="Key metrics">
+                        {comparisonState.data.artists.map((result) => (
+                            <article className="observatory-panel" key={result.artist.id}>
+                                <p>{result.artist.name}</p>
+                                <strong>{result.streams === null ? "—" : numberFormat.format(result.streams)}</strong>
+                                <p>{chart ? "Observed chart streams" : history ? "Imported song streams" : "Cumulative streams"}</p>
+                                {chart && result.chart_tracks !== undefined && (
+                                    <p>{result.chart_indexed ?? 0} / {result.chart_tracks} chart histories indexed</p>
+                                )}
+                            </article>
+                        ))}
+                    </section>
+                    {comparisonState.data.indexing ? (
+                        <p className="observatory-panel" role="status">
+                            Indexing Kworb track histories. First-time indexing can take several minutes.
+                            Rankings appear when the current indexing pass finishes.
+                        </p>
+                    ) : (
+                        <>
+                            {dated && <ObservatoryTrend artists={comparisonState.data.artists} chart={chart} />}
+                            <ObservatoryRankings
+                                artists={comparisonState.data.artists}
+                                chart={chart}
+                                history={history}
+                                releaseYear={releaseYear}
+                            />
+                        </>
+                    )}
                 </>
             )}
         </div>

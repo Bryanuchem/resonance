@@ -11,7 +11,13 @@ use([LineChart, AriaComponent, GridComponent, LegendComponent, TooltipComponent,
 const monthLabel = new Intl.DateTimeFormat(undefined, { month: "short", year: "numeric", timeZone: "UTC" });
 const numbers = new Intl.NumberFormat();
 
-export function ObservatoryTrend({ artists }: { artists: ArtistPerformance[] }) {
+export function ObservatoryTrend({
+    artists,
+    chart = true,
+}: {
+    artists: ArtistPerformance[];
+    chart?: boolean;
+}) {
     const surface = useRef<HTMLDivElement>(null);
     const months = useMemo(() => {
         const known = artists.flatMap((artist) => artist.trend.map((point) => point.month)).sort();
@@ -35,14 +41,14 @@ export function ObservatoryTrend({ artists }: { artists: ArtistPerformance[] }) 
 
     useEffect(() => {
         if (!surface.current || !months.length) return;
-        const chart = init(surface.current, "dark", { renderer: "svg" });
+        const chart = init(surface.current, undefined, { renderer: "svg" });
         chart.setOption({
             animation: false,
             aria: { enabled: true, decal: { show: true } },
             backgroundColor: "transparent",
-            color: ["#f2bd86", "#86d4c6", "#bbabf2", "#e5a8af", "#a4bee9", "#d4cd93"],
+            color: ["#006f70", "#245dc1", "#a34619", "#6948a1", "#9a3d65", "#446522"],
             grid: { top: 52, left: 15, right: 20, bottom: 14, containLabel: true },
-            legend: { type: "scroll", top: 4, textStyle: { color: "#ede4ef" } },
+            legend: { type: "scroll", top: 4, textStyle: { color: "#33455c" } },
             tooltip: { trigger: "axis", renderMode: "richText" },
             xAxis: {
                 type: "category",
@@ -67,7 +73,7 @@ export function ObservatoryTrend({ artists }: { artists: ArtistPerformance[] }) 
 
     return (
         <section className="observatory-panel" aria-labelledby="trend-heading">
-            <h2 id="trend-heading">Monthly observed chart streams</h2>
+            <h2 id="trend-heading">{chart ? "Monthly observed chart streams" : "Monthly imported song streams"}</h2>
             {months.length ? (
                 <>
                     <div className="observatory-chart" ref={surface} />
@@ -99,7 +105,7 @@ export function ObservatoryTrend({ artists }: { artists: ArtistPerformance[] }) 
                         </div>
                     </details>
                 </>
-            ) : <p>No chart observations for the selected dates and market.</p>}
+            ) : <p>No stream observations for the selected filters.</p>}
         </section>
     );
 }

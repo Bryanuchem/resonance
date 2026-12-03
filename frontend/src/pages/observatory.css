@@ -1,7 +1,18 @@
 .observatory {
     display: grid;
-    gap: 1.25rem;
-    --observatory-fill: #211b24;
+    gap: 1rem;
+    color-scheme: light;
+    color: #17283d;
+    background: #edf2f7;
+    min-height: 100vh;
+    --observatory-fill: #fff;
+    --line: #d7e0ea;
+    --quiet: #4f6075;
+    --accent: #006f70;
+}
+
+.observatory .room-heading h1 {
+    font: 700 clamp(2rem, 4vw, 3.15rem) / 1.1 system-ui, sans-serif;
 }
 
 .observatory .room-heading {
@@ -16,7 +27,7 @@
     border: 1px solid var(--line);
     border-radius: 0.5rem;
     color: inherit;
-    background: #19151c;
+    background: #f8fafc;
     font: inherit;
 }
 
@@ -39,15 +50,16 @@
 .observatory-panel {
     min-width: 0;
     border: 1px solid var(--line);
-    border-radius: 0.95rem;
+    border-radius: 0.5rem;
     padding: clamp(0.85rem, 3vw, 1.5rem);
     background: var(--observatory-fill);
 }
 
 .observatory-controls {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-    gap: 1.25rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    container-type: inline-size;
 }
 
 .observatory-filters {
@@ -58,9 +70,11 @@
 }
 
 .observatory-filters button {
-    grid-column: 1 / -1;
-    justify-self: end;
-    color: #231820;
+    grid-column: auto;
+    justify-self: start;
+    align-self: end;
+    margin-bottom: 0.35rem;
+    color: white;
     background: var(--accent);
 }
 
@@ -155,9 +169,9 @@
     color: var(--accent);
 }
 
-@media (max-width: 65rem) {
-    .observatory-controls {
-        grid-template-columns: minmax(0, 1fr);
+@container (min-width: 37rem) {
+    .observatory-filters:has(input[name="start"]) {
+        grid-template-columns: minmax(8rem, 1fr) minmax(8rem, 1fr) repeat(2, minmax(0, 1fr)) auto;
     }
 }
 
@@ -179,11 +193,58 @@
 }
 
 .observatory-views button[aria-pressed="true"] {
-    color: #231820;
+    color: white;
     background: var(--accent);
 }
 
 .observatory-filters select {
     width: 100%;
     min-width: 0;
+}
+
+.observatory-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: 0.75rem;
+}
+
+.observatory-kpis article {
+    border-top: 3px solid var(--accent);
+    padding-block: 0.85rem;
+}
+
+.observatory-kpis p {
+    margin: 0.25rem 0;
+    color: var(--quiet);
+}
+
+.observatory-kpis strong {
+    display: block;
+    margin: 0.4rem 0;
+    font-size: clamp(1.4rem, 3vw, 2rem);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.observatory-rank-label {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.observatory-rank-label strong {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.observatory-bar {
+    height: 0.35rem;
+    margin: 0.4rem 0;
+    background: #e6eef4;
+}
+
+.observatory-bar span {
+    display: block;
+    height: 100%;
+    background: var(--accent);
 }

@@ -8,11 +8,28 @@ Observatory compares one to six artists using the public tables on Kworb. The ba
 | --- | --- | --- |
 | Catalogue snapshot | Which songs and album editions have the most cumulative streams in the latest published snapshot? | Per-artist Kworb song and album tables. Each table shows its own source date. |
 | Catalogue snapshot with a song release year | Which matched lead-artist songs on Kworb’s release-year list have the most cumulative streams today? | The ranked release-year list is limited. Matches use the published artist and title, allowing an unambiguous trailing feature credit. Album rankings have no release-year coverage. |
-| Chart history | How many streams did the sampled songs record on the selected market’s weekly or daily chart dates within this window? | Up to three charted songs per artist. The sample prioritizes published peak dates inside the window, then higher published chart totals. Changing dates can change the sample. |
+| Chart history | How many streams were observed for the artist’s charted songs during this window? | Every dated track history linked from the artist’s Kworb table for the selected market. Changing dates keeps the track set fixed. The dashboard reports indexing coverage and still ranks only the top ten songs on screen. |
+| Imported stream history | Which songs and albums earned the most streams during the selected dates and release year? | Daily, non-cumulative rows from a local historical export. The chart and song total use song rows. Album ranks use separately supplied album rows. |
+
+First-time chart indexing runs sequentially in the background and can take several minutes for large catalogues. Parsed histories are cached locally under `data/kworb-chart`. Subsequent date changes reuse the indexed histories. If Kworb requests fail, the dashboard reports partial coverage.
 
 Chart history rolls up stream observations by published chart date. Weekly records count as published on that date. Daily and weekly values are queried separately. Gaps indicate missing observations, which includes off-chart dates or unavailable historical coverage. Album editions, featured releases, and shared tracks can appear in more than one selected artist’s catalogue. Figures from different artists should not be added together as a deduplicated total.
 
 Historic catalogue-wide song and album stream totals require dated catalogue snapshots. The room displays the latest snapshot and published chart history as distinct metrics.
+
+## Load dated streams
+
+Place a UTF-8 CSV at `data/observatory-stream-history.csv`. Use one global count per day, artist, and item. The counts should be the streams earned on the date in UTC. The file is read on demand and stays local.
+
+```csv
+date,artist_id,item_type,item_id,title,streams,release_year
+2023-01-01,artist-spotify-id,song,song-id,Song title,120,2022
+2023-01-01,artist-spotify-id,album,album-id,Album title,300,2022
+```
+
+Use Spotify artist IDs matching the search results and independent IDs for songs and albums within the export. Release year can be blank when unknown. Do not add song counts to album counts because streams can overlap. The example above is fictional. Spotify for Artists documents song-stream CSV exports for managed artists. Other artists and complete album history need a source with the relevant coverage and access.
+
+[Spotify for Artists export guide](https://support.spotify.com/in-en/artists/article/exporting-data/) · [Spotify chart methodology](https://support.spotify.com/ve-en/artists/article/understanding-spotify-charts/)
 
 [Kworb Spotify tables](https://kworb.net/spotify/) · [Kworb release-year example](https://kworb.net/spotify/songs_2023.html) · [Kworb methodology and FAQ](https://kworb.net/faq.html)
 

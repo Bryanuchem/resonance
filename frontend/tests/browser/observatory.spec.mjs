@@ -30,7 +30,6 @@ test("keeps the artist selection while switching between Kworb filters", async (
                 trend: chart ? [{ month: "2023-01-01", streams: 9 }] : [],
                 songs: [{ id: "song", title: "Paper Moons", streams: 9, daily: 1 }],
                 albums: chart ? [] : [{ id: "album", title: "Tidal Maps", streams: 9, daily: 1 }],
-                chart_sample: chart ? ["Paper Moons"] : [],
             })),
         } });
     });

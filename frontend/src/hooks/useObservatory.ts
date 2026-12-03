@@ -9,6 +9,7 @@ export function useObservatory<T>(
     request: ((signal: AbortSignal) => Promise<T>) | null,
     delay = 0,
     revision = 0,
+    pollWhile?: (data: T) => boolean,
 ): LoadState<T> {
     const [result, setResult] = useState<{
         request: typeof request;
@@ -18,12 +19,15 @@ export function useObservatory<T>(
 
     useEffect(() => {
         if (!request) return;
+        const load = request;
         const controller = new AbortController();
-        const timer = window.setTimeout(async () => {
+        let timer: number;
+        async function refresh() {
             try {
-                const data = await request(controller.signal);
+                const data = await load(controller.signal);
                 if (!controller.signal.aborted) {
                     setResult({ request, revision, state: { status: "ready", data } });
+                    if (pollWhile?.(data)) timer = window.setTimeout(refresh, 2500);
                 }
             } catch (error) {
                 if (!controller.signal.aborted) {
@@ -31,12 +35,13 @@ export function useObservatory<T>(
                     setResult({ request, revision, state: { status: "error", message } });
                 }
             }
-        }, delay);
+        }
+        timer = window.setTimeout(refresh, delay);
         return () => {
             window.clearTimeout(timer);
             controller.abort();
         };
-    }, [request, delay, revision]);
+    }, [request, delay, revision, pollWhile]);
 
     if (!request) return { status: "idle" };
     return result?.request === request && result.revision === revision ? result.state : { status: "loading" };

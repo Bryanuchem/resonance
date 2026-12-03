@@ -19,12 +19,15 @@ export interface ArtistPerformance {
     trend: { month: string; streams: number }[];
     songs: RankedStream[];
     albums: RankedStream[];
-    chart_sample: string[];
+    chart_tracks?: number;
+    chart_indexed?: number;
+    chart_failed?: number;
 }
 
 export type ObservatoryFilters =
     | { view: "snapshot"; releaseYear: string }
-    | { view: "chart"; start: string; end: string; market: string; frequency: string };
+    | { view: "chart"; start: string; end: string; market: string; frequency: string }
+    | { view: "history"; start: string; end: string; releaseYear: string };
 
 async function getObservatory<T>(path: string, params: URLSearchParams, signal: AbortSignal) {
     const response = await fetch(`/api/observatory/kworb/${path}?${params}`, { signal, cache: "no-store" });
@@ -52,8 +55,12 @@ export function loadComparison(
     } else {
         params.set("start", filters.start);
         params.set("end", filters.end);
-        params.set("market", filters.market);
-        params.set("frequency", filters.frequency);
+        if (filters.view === "chart") {
+            params.set("market", filters.market);
+            params.set("frequency", filters.frequency);
+        } else if (filters.releaseYear) {
+            params.set("release_year", filters.releaseYear);
+        }
     }
-    return getObservatory<{ artists: ArtistPerformance[] }>("comparison", params, signal);
+    return getObservatory<{ artists: ArtistPerformance[]; indexing?: boolean }>("comparison", params, signal);
 }
