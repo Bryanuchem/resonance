@@ -30,6 +30,15 @@ test("keeps the artist selection while switching between Kworb filters", async (
                 trend: chart ? [{ month: "2023-01-01", streams: 9 }] : [],
                 songs: [{ id: "song", title: "Paper Moons", streams: 9, daily: 1 }],
                 albums: chart ? [] : [{ id: "album", title: "Tidal Maps", streams: 9, daily: 1 }],
+                chart_tracks: 5,
+                chart_indexed: 5,
+                observed_tracks: 2,
+                lead_streams: 6,
+                feature_streams: 3,
+                years: chart ? [
+                    { year: 2023, streams: 9, songs: [{ id: "song", title: "Paper Moons", streams: 9 }] },
+                    { year: 2024, streams: 5, songs: [{ id: "song", title: "Paper Moons", streams: 5 }] },
+                ] : [],
             })),
         } });
     });
@@ -57,6 +66,11 @@ test("keeps the artist selection while switching between Kworb filters", async (
     expect(applied.get("end")).toBe("2023-12-31");
     expect(applied.has("release_year")).toBe(false);
     expect(applied.getAll("artist")).toHaveLength(3);
+    await expect(page.getByRole("heading", { name: "Lead vs featured streams" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Streams by calendar year" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Highest-streamed chart tracks" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Chart index coverage" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Top songs by calendar year" })).toBeVisible();
     await page.getByText("Monthly counts", { exact: true }).click();
     await expect(page.getByRole("table").getByRole("columnheader", { name: artists[2].name })).toBeVisible();
     expect(await page.evaluate(() =>

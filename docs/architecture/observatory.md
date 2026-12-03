@@ -15,6 +15,8 @@ First-time chart indexing runs sequentially in the background and can take sever
 
 Chart history rolls up stream observations by published chart date. Weekly records count as published on that date. Daily and weekly values are queried separately. Gaps indicate missing observations, which includes off-chart dates or unavailable historical coverage. Album editions, featured releases, and shared tracks can appear in more than one selected artist’s catalogue. Figures from different artists should not be added together as a deduplicated total.
 
+The dashboard shows observed streams, songs with observations, lead streams, and featured streams. Chart history uses Kworb’s asterisk to identify a featured credit. Catalogue snapshots use Kworb’s published lead and featured totals. When a selected range spans multiple years, each yearly ranking counts chart observations within that year and the selected range. A partial year uses only the selected dates.
+
 Historic catalogue-wide song and album stream totals require dated catalogue snapshots. The room displays the latest snapshot and published chart history as distinct metrics.
 
 ## Load dated streams

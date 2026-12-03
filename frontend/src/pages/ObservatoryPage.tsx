@@ -8,6 +8,7 @@ import {
 } from "../api/observatory";
 import { ObservatoryRankings } from "../components/ObservatoryRankings";
 import { ObservatoryTrend } from "../components/ObservatoryTrend";
+import { ObservatoryMetrics, ObservatoryVisuals, ObservatoryYearRankings } from "../components/ObservatoryVisuals";
 import { useObservatory } from "../hooks/useObservatory";
 
 import "./observatory.css";
@@ -27,7 +28,6 @@ const currentYear = new Date().getFullYear();
 const pastYear = currentYear - 1;
 const defaultDates = { start: `${pastYear}-01-01`, end: `${pastYear}-12-31` };
 const polling = (response: { indexing?: boolean }) => response.indexing === true;
-const numberFormat = new Intl.NumberFormat();
 const releaseYears = Array.from(
     { length: currentYear - 2017 + 1 },
     (_, index) => currentYear - index,
@@ -96,163 +96,182 @@ export function ObservatoryPage() {
                 })}>Imported stream history</button>
             </div>
 
-            <section className="observatory-panel observatory-controls" aria-label="Comparison settings">
-                <div>
-                    <label htmlFor="observatory-search">Find artists</label>
-                    <input
-                        id="observatory-search"
-                        type="search"
-                        value={query}
-                        onChange={(event) => setQuery(event.target.value)}
-                        placeholder="Search artists on Kworb"
-                        disabled={selected.length >= maxArtists}
-                    />
-                    {searchState.status === "loading" && <p role="status">Searching artists…</p>}
-                    {searchState.status === "error" && <p role="alert">{searchState.message}</p>}
-                    {searchState.status === "ready" && !hits.length && (
-                        <p role="status">No additional matches in Kworb’s catalogue.</p>
-                    )}
-                    {!!hits.length && (
-                        <ul className="observatory-results" aria-label="Artist results">
-                            {hits.map((artist) => (
-                                <li key={artist.id}>
-                                    <button type="button" onClick={() => {
-                                        setSelected((current) => [...current, artist]);
-                                        setQuery("");
-                                    }}>
-                                        <span>{artist.name}</span><span aria-hidden="true">+</span>
-                                    </button>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                    {!!selected.length && (
-                        <ul className="observatory-selection" aria-label="Selected artists">
-                            {selected.map((artist) => (
-                                <li key={artist.id}>
-                                    <button
-                                        type="button"
-                                        aria-label={`Remove ${artist.name}`}
-                                        onClick={() => setSelected(
-                                            (current) => current.filter((item) => item.id !== artist.id),
-                                        )}
-                                    >
-                                        {artist.name} <span aria-hidden="true">×</span>
-                                    </button>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                    {selected.length >= maxArtists && <p>Remove an artist to add another.</p>}
-                </div>
+            <div className="observatory-workspace">
+                <aside className="observatory-panel observatory-controls" aria-label="Comparison settings">
+                    <h2>Filters</h2>
+                    <div>
+                        <label htmlFor="observatory-search">Find artists</label>
+                        <input
+                            id="observatory-search"
+                            type="search"
+                            value={query}
+                            onChange={(event) => setQuery(event.target.value)}
+                            placeholder="Search artists on Kworb"
+                            disabled={selected.length >= maxArtists}
+                        />
+                        {searchState.status === "loading" && <p role="status">Searching artists…</p>}
+                        {searchState.status === "error" && <p role="alert">{searchState.message}</p>}
+                        {searchState.status === "ready" && !hits.length && (
+                            <p role="status">No additional matches in Kworb’s catalogue.</p>
+                        )}
+                        {!!hits.length && (
+                            <ul className="observatory-results" aria-label="Artist results">
+                                {hits.map((artist) => (
+                                    <li key={artist.id}>
+                                        <button type="button" onClick={() => {
+                                            setSelected((current) => [...current, artist]);
+                                            setQuery("");
+                                        }}>
+                                            <span>{artist.name}</span><span aria-hidden="true">+</span>
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                        {!!selected.length && (
+                            <ul className="observatory-selection" aria-label="Selected artists">
+                                {selected.map((artist) => (
+                                    <li key={artist.id}>
+                                        <button
+                                            type="button"
+                                            aria-label={`Remove ${artist.name}`}
+                                            onClick={() => setSelected(
+                                                (current) => current.filter((item) => item.id !== artist.id),
+                                            )}
+                                        >
+                                            {artist.name} <span aria-hidden="true">×</span>
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                        {selected.length >= maxArtists && <p>Remove an artist to add another.</p>}
+                    </div>
 
-                <form
-                    className="observatory-filters"
-                    key={filters.view}
-                    onSubmit={applyFilters}
-                    onInput={(event) => {
-                        event.currentTarget.querySelector<HTMLInputElement>("[name=end]")
-                            ?.setCustomValidity("");
-                    }}
-                >
-                    {dated && (
-                        <>
-                            <label>Chart from<input name="start" type="date" required defaultValue={filters.start} /></label>
+                    <form
+                        className="observatory-filters"
+                        key={filters.view}
+                        onSubmit={applyFilters}
+                        onInput={(event) => {
+                            event.currentTarget.querySelector<HTMLInputElement>("[name=end]")
+                                ?.setCustomValidity("");
+                        }}
+                    >
+                        {dated && (
+                            <>
+                                <label>
+                                    Chart from
+                                    <input name="start" type="date" required defaultValue={filters.start} />
+                                </label>
+                                <label>
+                                    Chart through
+                                    <input
+                                        name="end"
+                                        type="date"
+                                        required
+                                        defaultValue={filters.end}
+                                    />
+                                </label>
+                                {chart && (
+                                    <>
+                                        <label>
+                                            Market
+                                            <select name="market" defaultValue={filters.market}>
+                                                {Object.entries(markets).map(([id, name]) => (
+                                                    <option value={id} key={id}>{name}</option>
+                                                ))}
+                                            </select>
+                                        </label>
+                                        <label>
+                                            Chart frequency
+                                            <select name="frequency" defaultValue={filters.frequency}>
+                                                <option value="weekly">Weekly</option>
+                                                <option value="daily">Daily</option>
+                                            </select>
+                                        </label>
+                                    </>
+                                )}
+                            </>
+                        )}
+                        {!chart && (
                             <label>
-                                Chart through
-                                <input
-                                    name="end"
-                                    type="date"
-                                    required
-                                    defaultValue={filters.end}
-                                />
-                            </label>
-                            {chart && <>
-                            <label>
-                                Market
-                                <select name="market" defaultValue={filters.market}>
-                                    {Object.entries(markets).map(([id, name]) => (
-                                        <option value={id} key={id}>{name}</option>
+                                Song release year
+                                <select name="release_year" defaultValue={releaseYear}>
+                                    <option value="">All releases</option>
+                                    {releaseYears.map((year) => (
+                                        <option value={year} key={year}>{year}</option>
                                     ))}
                                 </select>
                             </label>
-                            <label>
-                                Chart frequency
-                                <select name="frequency" defaultValue={filters.frequency}>
-                                    <option value="weekly">Weekly</option>
-                                    <option value="daily">Daily</option>
-                                </select>
-                            </label>
-                            </>}
-                        </>
-                    )}
-                    {!chart && (
-                        <label>
-                            Song release year
-                            <select name="release_year" defaultValue={releaseYear}>
-                                <option value="">All releases</option>
-                                {releaseYears.map((year) => (
-                                    <option value={year} key={year}>{year}</option>
-                                ))}
-                            </select>
-                        </label>
-                    )}
-                    <button type="submit">Apply filters</button>
-                </form>
-            </section>
+                        )}
+                        <button type="submit">Apply filters</button>
+                    </form>
+                </aside>
 
-            <p className="observatory-coverage">
-                {chart
-                    ? "All songs Kworb lists for the selected market. Missing chart observations are unknown. The dates filter the same track set."
-                    : history
-                        ? "Dated song and album stream counts from your local export. Song totals and album rankings use separate records."
-                        : "Cumulative and daily figures from Kworb snapshots. Release-year filtering covers matched lead-artist songs."}
-            </p>
-            {!selected.length && (
-                <section className="observatory-panel">
-                    <h2>Choose an artist to explore</h2>
-                    <p>Add more artists to compare the same metric.</p>
-                </section>
-            )}
-            {comparisonState.status === "loading" && <p role="status">Loading Kworb data…</p>}
-            {comparisonState.status === "error" && (
-                <div role="alert">
-                    <p>{comparisonState.message}</p>
-                    <button type="button" onClick={() => setRetry((current) => current + 1)}>Retry</button>
-                </div>
-            )}
-            {comparisonState.status === "ready" && (
-                <>
-                    <section className="observatory-kpis" aria-label="Key metrics">
-                        {comparisonState.data.artists.map((result) => (
-                            <article className="observatory-panel" key={result.artist.id}>
-                                <p>{result.artist.name}</p>
-                                <strong>{result.streams === null ? "—" : numberFormat.format(result.streams)}</strong>
-                                <p>{chart ? "Observed chart streams" : history ? "Imported song streams" : "Cumulative streams"}</p>
-                                {chart && result.chart_tracks !== undefined && (
-                                    <p>{result.chart_indexed ?? 0} / {result.chart_tracks} chart histories indexed</p>
-                                )}
-                            </article>
-                        ))}
-                    </section>
-                    {comparisonState.data.indexing ? (
-                        <p className="observatory-panel" role="status">
-                            Indexing Kworb track histories. First-time indexing can take several minutes.
-                            Rankings appear when the current indexing pass finishes.
+                <div className="observatory-report">
+                    {chart && (
+                        <p className="observatory-scope">
+                            {markets[filters.market as keyof typeof markets]} · {filters.frequency} ·{" "}
+                            {filters.start} through {filters.end}
                         </p>
-                    ) : (
+                    )}
+                    <p className="observatory-coverage">
+                        {chart
+                            ? "All songs Kworb lists for the selected market. Missing chart observations are unknown. The dates filter the same track set."
+                            : history
+                                ? "Dated song and album stream counts from your local export. Song totals and album rankings use separate records."
+                                : "Cumulative and daily figures from Kworb snapshots. Release-year filtering covers matched lead-artist songs."}
+                    </p>
+                    {!selected.length && (
+                        <section className="observatory-panel">
+                            <h2>Choose an artist to explore</h2>
+                            <p>Add more artists to compare the same metric.</p>
+                        </section>
+                    )}
+                    {comparisonState.status === "loading" && <p role="status">Loading Kworb data…</p>}
+                    {comparisonState.status === "error" && (
+                        <div role="alert">
+                            <p>{comparisonState.message}</p>
+                            <button type="button" onClick={() => setRetry((current) => current + 1)}>Retry</button>
+                        </div>
+                    )}
+                    {comparisonState.status === "ready" && (
                         <>
-                            {dated && <ObservatoryTrend artists={comparisonState.data.artists} chart={chart} />}
-                            <ObservatoryRankings
-                                artists={comparisonState.data.artists}
-                                chart={chart}
-                                history={history}
-                                releaseYear={releaseYear}
-                            />
+                            <ObservatoryMetrics artists={comparisonState.data.artists} chart={chart} />
+                            {chart && (
+                                <div className="observatory-index-status" aria-label="Chart coverage">
+                                    {comparisonState.data.artists.map((result) => (
+                                        <p key={result.artist.id}>
+                                            <strong>{result.artist.name}</strong>
+                                            {" · "}{result.chart_indexed ?? 0} / {result.chart_tracks ?? 0} chart histories indexed
+                                        </p>
+                                    ))}
+                                </div>
+                            )}
+                            {comparisonState.data.indexing ? (
+                                <p className="observatory-panel" role="status">
+                                    Indexing Kworb track histories. First-time indexing can take several minutes.
+                                    Rankings appear when the current indexing pass finishes.
+                                </p>
+                            ) : (
+                                <>
+                                    {dated && <ObservatoryTrend artists={comparisonState.data.artists} chart={chart} />}
+                                    {(chart || (!dated && !releaseYear)) && (
+                                        <ObservatoryVisuals artists={comparisonState.data.artists} chart={chart} />
+                                    )}
+                                    {chart && <ObservatoryYearRankings artists={comparisonState.data.artists} />}
+                                    <ObservatoryRankings
+                                        artists={comparisonState.data.artists}
+                                        chart={chart}
+                                        history={history}
+                                        releaseYear={releaseYear}
+                                    />
+                                </>
+                            )}
                         </>
                     )}
-                </>
-            )}
+                </div>
+            </div>
         </div>
     );
 }

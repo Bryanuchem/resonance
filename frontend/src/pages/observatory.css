@@ -5,6 +5,8 @@
     color: #17283d;
     background: #edf2f7;
     min-height: 100vh;
+    width: min(100%, 106rem);
+    padding: clamp(1rem, 2.1vw, 2.4rem);
     --observatory-fill: #fff;
     --line: #d7e0ea;
     --quiet: #4f6075;
@@ -59,7 +61,6 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
-    container-type: inline-size;
 }
 
 .observatory-filters {
@@ -169,23 +170,6 @@
     color: var(--accent);
 }
 
-@container (min-width: 37rem) {
-    .observatory-filters:has(input[name="start"]) {
-        grid-template-columns: minmax(8rem, 1fr) minmax(8rem, 1fr) repeat(2, minmax(0, 1fr)) auto;
-    }
-}
-
-@media (max-width: 35rem) {
-    .observatory-filters {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .observatory-filters button {
-        grid-column: auto;
-        align-self: end;
-    }
-}
-
 .observatory-views {
     display: flex;
     flex-wrap: wrap;
@@ -204,7 +188,7 @@
 
 .observatory-kpis {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.75rem;
 }
 
@@ -213,17 +197,136 @@
     padding-block: 0.85rem;
 }
 
-.observatory-kpis p {
-    margin: 0.25rem 0;
+.observatory-workspace {
+    display: grid;
+    grid-template-columns: 13rem minmax(0, 1fr);
+    align-items: start;
+    gap: 0.85rem;
+}
+
+.observatory-report {
+    display: grid;
+    gap: 0.85rem;
+    min-width: 0;
+}
+
+.observatory-scope {
+    margin: 0;
+    font-size: 0.86rem;
+    font-weight: 650;
+}
+
+.observatory-workspace .observatory-controls {
+    position: sticky;
+    top: 1rem;
+    padding: 0.85rem;
+}
+
+.observatory-controls h2,
+.observatory-kpis h2 {
+    font-size: 0.95rem;
+}
+
+.observatory-workspace .observatory-filters {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.observatory-workspace .observatory-filters button {
+    justify-self: stretch;
+}
+
+.observatory-kpis dl {
+    margin: 0.55rem 0 0;
+}
+
+.observatory-kpis dl > div + div {
+    margin-top: 0.5rem;
+}
+
+.observatory-kpis dt {
+    color: var(--quiet);
+    font-size: 0.78rem;
+}
+
+.observatory-kpis dd {
+    margin: 0;
+    font-weight: 700;
+    font-size: clamp(0.94rem, 1.4vw, 1.45rem);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.observatory-index-status {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1rem;
+    color: var(--quiet);
+    font-size: 0.82rem;
+}
+
+.observatory-index-status p {
+    margin: 0;
+}
+
+.observatory-visual-grid,
+.observatory-year-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: 0.75rem;
+}
+
+.observatory-small-chart {
+    height: 15rem;
+}
+
+.observatory-visual h2 {
+    font-size: 1rem;
+}
+
+.observatory-year-block + .observatory-year-block,
+.observatory-year-grid {
+    margin-top: 0.75rem;
+}
+
+.observatory-year-grid > div {
+    border: 1px solid var(--line);
+    border-radius: 0.4rem;
+    padding: 0.65rem;
+}
+
+.observatory-year-grid ol {
+    padding-inline-start: 1.25rem;
+    margin-bottom: 0;
+}
+
+.observatory-year-grid li {
+    padding-block: 0.3rem;
+    border-top: 1px solid var(--line);
+}
+
+.observatory-year-grid small {
+    margin-inline: 0.4rem;
     color: var(--quiet);
 }
 
-.observatory-kpis strong {
-    display: block;
-    margin: 0.4rem 0;
-    font-size: clamp(1.4rem, 3vw, 2rem);
-    font-variant-numeric: tabular-nums;
-    overflow-wrap: anywhere;
+@media (max-width: 60rem) {
+    .observatory-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 45rem) {
+    .observatory-workspace {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .observatory-workspace .observatory-controls {
+        position: static;
+    }
+
+    .observatory-workspace .observatory-filters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
 .observatory-rank-label {

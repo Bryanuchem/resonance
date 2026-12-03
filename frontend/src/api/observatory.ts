@@ -8,6 +8,7 @@ export interface RankedStream {
     title: string;
     streams: number;
     daily: number | null;
+    credit?: "lead" | "feature" | null;
 }
 
 export interface ArtistPerformance {
@@ -22,6 +23,10 @@ export interface ArtistPerformance {
     chart_tracks?: number;
     chart_indexed?: number;
     chart_failed?: number;
+    observed_tracks?: number | null;
+    lead_streams?: number | null;
+    feature_streams?: number | null;
+    years?: { year: number; streams: number; songs: RankedStream[] }[];
 }
 
 export type ObservatoryFilters =
