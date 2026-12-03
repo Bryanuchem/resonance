@@ -46,7 +46,8 @@ def test_snapshot_and_chart_reject_filters_for_other_metrics():
 
 def test_chart_totals_include_tracks_beyond_the_first_three(tmp_path, monkeypatch):
     artist = kworb.KworbArtist(id="artist", name="Artist")
-    tracks = {str(index): f"Song {index}" for index in range(1, 6)}
+    tracks = {str(index): f"Song {index}" for index in range(1, 5)}
+    tracks["5"] = "* Song 5"
     monkeypatch.setattr(kworb, "CACHE_DIRECTORY", tmp_path)
     monkeypatch.setattr(kworb, "chart_candidates", lambda *_: tracks)
     for track in tracks:
@@ -59,7 +60,18 @@ def test_chart_totals_include_tracks_beyond_the_first_three(tmp_path, monkeypatc
     assert not indexing
     assert result.chart_indexed == result.chart_tracks == 5
     assert result.streams == 15
+    assert result.observed_tracks == 5
+    assert (result.lead_streams, result.feature_streams) == (10, 5)
     assert [song.streams for song in result.songs] == [5, 4, 3, 2, 1]
+    assert result.songs[0].credit == "feature"
+    assert [(entry.year, entry.streams) for entry in result.years] == [(2023, 15)]
+
+    result, indexing = kworb.chart_history(
+        artist, "Global", date(2023, 1, 1), date(2024, 12, 31), "weekly",
+    )
+    assert not indexing
+    assert [(entry.year, entry.streams) for entry in result.years] == [(2023, 15), (2024, 500)]
+    assert result.years[1].songs[0].streams == 100
 
 
 def test_imported_history_ranks_songs_and_albums_with_independent_filters(tmp_path, monkeypatch):

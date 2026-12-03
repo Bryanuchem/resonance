@@ -3,7 +3,7 @@ import os
 import re
 import threading
 import time
-from collections import Counter, OrderedDict
+from collections import Counter, OrderedDict, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 import httpx
 from bs4 import BeautifulSoup
 
-from app.schema.kworb import KworbArtist, KworbMonth, KworbPerformance, KworbRank
+from app.schema.kworb import KworbArtist, KworbMonth, KworbPerformance, KworbRank, KworbYear
 
 BASE_URL = "https://kworb.net/spotify/"
 RESULT_LIMIT = 10
@@ -167,7 +167,7 @@ def snapshot(artist, release_year):
     songs_document = pages.load(f"artist/{artist.id}_songs.html")
     released = released_songs(artist, release_year) if release_year else None
     songs = snapshot_ranks(songs_document, "Song Title", TRACK_LINK, released)
-    daily = total = None
+    daily = total = lead = feature = None
     albums = []
     albums_as_of = None
     if released is None:
@@ -176,6 +176,13 @@ def snapshot(artist, release_year):
             for cells in rows(required_table(songs_document, "As lead")) if len(cells) > 1
         }
         total, daily = totals.get("Streams"), totals.get("Daily")
+        stream_row = next(
+            (cells for cells in rows(required_table(songs_document, "As lead"))
+             if len(cells) >= 5 and text(cells[0]) == "Streams"),
+            None,
+        )
+        if stream_row:
+            lead, feature = number(stream_row[2]), number(stream_row[4])
         albums_document = pages.load(f"artist/{artist.id}_albums.html")
         if find_table(albums_document, "Album Title") is not None:
             albums = snapshot_ranks(albums_document, "Album Title", ALBUM_LINK)
@@ -185,6 +192,7 @@ def snapshot(artist, release_year):
         artist=artist, streams=total, daily=daily, songs_as_of=snapshot_date(songs_document),
         albums_as_of=albums_as_of, songs=songs[:RESULT_LIMIT], albums=albums[:RESULT_LIMIT],
         trend=[],
+        observed_tracks=len(songs), lead_streams=lead, feature_streams=feature,
     )
 
 
@@ -279,6 +287,8 @@ chart_index = ChartIndex()
 def chart_history(artist, market, start, end, frequency):
     trend = Counter()
     songs = []
+    yearly_songs = defaultdict(list)
+    credits = Counter()
     candidates = chart_candidates(artist, market)
     indexing = chart_index.status(artist.id, candidates, market, frequency)
     indexed = 0
@@ -293,18 +303,33 @@ def chart_history(artist, market, start, end, frequency):
             (date.fromisoformat(day), streams) for day, streams in records
             if first_day <= day <= last_day
         ]
-        if observations:
-            songs.append(KworbRank(
-                id=identifier, title=title, streams=sum(value for _, value in observations),
-            ))
+        credit = "feature" if title.startswith("*") else "lead"
+        song_years = Counter()
         for day, value in observations:
             trend[day.replace(day=1)] += value
+            song_years[day.year] += value
+        if song_years:
+            total = sum(song_years.values())
+            credits[credit] += total
+            song = KworbRank(id=identifier, title=title, streams=total, credit=credit)
+            songs.append(song)
+            for year, streams in song_years.items():
+                yearly_songs[year].append(song.model_copy(update={"streams": streams}))
 
     result = KworbPerformance(
         artist=artist, streams=sum(trend.values()) if trend else None,
         chart_tracks=len(candidates), chart_indexed=indexed,
         chart_failed=0 if indexing else len(candidates) - indexed,
-        songs=sorted(songs, key=lambda song: (-song.streams, song.title))[:RESULT_LIMIT], albums=[],
+        songs=rank_songs(songs), albums=[],
         trend=[KworbMonth(month=month, streams=value) for month, value in sorted(trend.items())],
+        observed_tracks=len(songs), lead_streams=credits["lead"], feature_streams=credits["feature"],
+        years=[
+            KworbYear(year=year, streams=sum(song.streams for song in entries), songs=rank_songs(entries))
+            for year, entries in sorted(yearly_songs.items())
+        ],
     )
     return result, indexing
+
+
+def rank_songs(songs):
+    return sorted(songs, key=lambda song: (-song.streams, song.title, song.id))[:RESULT_LIMIT]

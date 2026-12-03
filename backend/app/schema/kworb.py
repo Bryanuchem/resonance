@@ -1,6 +1,7 @@
 from datetime import date
+from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class KworbArtist(BaseModel):
@@ -13,11 +14,18 @@ class KworbRank(BaseModel):
     title: str
     streams: int
     daily: int | None = None
+    credit: Literal["lead", "feature"] | None = None
 
 
 class KworbMonth(BaseModel):
     month: date
     streams: int
+
+
+class KworbYear(BaseModel):
+    year: int
+    streams: int
+    songs: list[KworbRank]
 
 
 class KworbPerformance(BaseModel):
@@ -32,6 +40,10 @@ class KworbPerformance(BaseModel):
     chart_tracks: int = 0
     chart_indexed: int = 0
     chart_failed: int = 0
+    observed_tracks: int | None = None
+    lead_streams: int | None = None
+    feature_streams: int | None = None
+    years: list[KworbYear] = Field(default_factory=list)
 
 
 class KworbComparison(BaseModel):
