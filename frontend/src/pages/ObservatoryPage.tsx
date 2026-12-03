@@ -223,14 +223,16 @@ export function ObservatoryPage() {
                     )}
                     {chart && selected.length > 0 && (
                         <aside className="observatory-chart-method" aria-label="Chart data coverage">
-                            <strong>Spotify Top 200 chart streams only</strong>
-                            <p>
-                                Counts cover published chart dates while songs were in the selected market’s Top 200.
-                                Spotify filters chart-eligible streams. Off-chart streams are unknown here.
-                            </p>
-                            <a href="https://support.spotify.com/artists/article/understanding-spotify-charts/">
-                                Spotify chart methodology ↗
-                            </a>
+                            <details>
+                                <summary>Spotify Top 200 chart streams only</summary>
+                                <p>
+                                    Counts cover published chart dates while songs were in the selected market’s Top 200.
+                                    Spotify filters chart-eligible streams. Off-chart streams are unknown here.
+                                </p>
+                                <a href="https://support.spotify.com/artists/article/understanding-spotify-charts/">
+                                    Spotify chart methodology ↗
+                                </a>
+                            </details>
                         </aside>
                     )}
                     {!chart && comparisonState.status === "ready" && <p className="observatory-coverage">
@@ -322,17 +324,17 @@ export function ObservatoryPage() {
                             ) : (
                                 <>
                                     {dated && <ObservatoryTrend artists={comparisonState.data.artists} chart={chart} />}
-                                    {(chart || (!dated && !releaseYear)) && (
-                                        <ObservatoryVisuals artists={results} chart={chart} credits={songCredits} />
-                                    )}
-                                    {chart && <ObservatoryYearRankings artists={results} credits={songCredits} />}
                                     <ObservatoryRankings
-                                        artists={comparisonState.data.artists}
+                                        artists={results}
                                         chart={chart}
                                         history={history}
                                         releaseYear={releaseYear}
                                         credits={songCredits}
                                     />
+                                    {(chart || (!dated && !releaseYear)) && (
+                                        <ObservatoryVisuals artists={results} chart={chart} credits={songCredits} />
+                                    )}
+                                    {chart && <ObservatoryYearRankings artists={results} credits={songCredits} />}
                                 </>
                             )}
                         </>
