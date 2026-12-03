@@ -11,6 +11,7 @@ load_dotenv(project_root / ".env")
 
 @dataclass(frozen=True)
 class Settings:
+    observatory_live_providers: bool = os.getenv("RESONANCE_OBSERVATORY_LIVE_PROVIDERS") == "approved"
     spotify_client_id: str = os.getenv("SPOTIFY_CLIENT_ID", "").strip()
     spotify_redirect_uri: str = os.getenv(
         "SPOTIFY_REDIRECT_URI",

@@ -69,7 +69,11 @@ See the [Time Capsule setup and import guide](docs/architecture/time-capsule.md)
 
 ## Observatory
 
-Search for one artist or compare several using Kworb catalogue snapshots and monthly chart history. The catalogue can filter songs by release year. Chart history filters by date range, market, and weekly or daily frequency. See the [Observatory data guide](docs/architecture/observatory.md).
+Start the app and open Observatory. Search for **Morrowfield** or **Hollow Coast** to compare fictional catalogue snapshots, then apply **2023** or **2024** to see which songs match and how missing dates affect coverage. The demo needs no provider credentials.
+
+Chart history remains a gated backend API. The dashboard also reads authorized local daily stream exports. Historical monthly listeners and comprehensive catalogue-wide streaming history are deferred.
+
+[Data and provider guide](docs/architecture/observatory.md) · [Close-out and screenshots](docs/devlog/2026-12-03-observatory.md) · [Demo GIF](docs/devlog/observatory/preview.gif)
 
 Playlist Studio, Music Universe, and Arcade are room shells.
 

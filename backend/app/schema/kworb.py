@@ -15,7 +15,7 @@ class KworbRank(BaseModel):
     streams: int
     daily: int | None = None
     credit: Literal["lead", "feature"] | None = None
-    release_date: date | None = None
+    release_date: str | None = None
 
 
 class KworbMonth(BaseModel):
@@ -47,6 +47,7 @@ class KworbPerformance(BaseModel):
     release_tracks_pending: int | None = None
     release_retry_at: datetime | None = None
     release_cross_editions: bool = False
+    release_reconnect: bool = False
     release_indexing: bool = False
     observed_chart_dates: int | None = None
     lead_streams: int | None = None
@@ -57,3 +58,4 @@ class KworbPerformance(BaseModel):
 class KworbComparison(BaseModel):
     artists: list[KworbPerformance]
     indexing: bool = False
+    source: Literal["fictional", "kworb", "local"] = "kworb"

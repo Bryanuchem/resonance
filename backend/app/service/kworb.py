@@ -194,8 +194,8 @@ def snapshot(artist, release_year, *, index_releases=False, token=None):
             cached_dates(DATA_DIRECTORY / "spotify-recording-releases", track_ids)
             if token else indexed_dates(DATA_DIRECTORY, track_ids)
         )
-        if index_releases:
-            release_tracks_total = len(track_ids)
+        release_tracks_total = len(track_ids)
+        if index_releases and token:
             release_tracks_pending = spotify_release_index.pending_count(
                 DATA_DIRECTORY, track_ids, dates, token,
             )
@@ -208,7 +208,7 @@ def snapshot(artist, release_year, *, index_releases=False, token=None):
         songs = [
             song.model_copy(update={"release_date": dates[song.id]})
             for song in songs
-            if song.id in dates and dates[song.id].year == release_year
+            if song.id in dates and dates[song.id][:4] == str(release_year)
         ]
         if songs:
             lead = sum(song.streams for song in songs if not song.title.startswith("*"))
@@ -241,6 +241,7 @@ def snapshot(artist, release_year, *, index_releases=False, token=None):
         release_tracks_total=release_tracks_total, release_tracks_pending=release_tracks_pending,
         release_retry_at=release_retry_at,
         release_cross_editions=bool(token),
+        release_reconnect=bool(token and undated_tracks and spotify_release_index.needs_reconnection(token)),
         lead_streams=lead, feature_streams=feature,
     )
 

@@ -33,7 +33,7 @@ export function ObservatoryPage() {
     const term = query.trim();
     const history = filters.view === "history";
     const releaseYear = filters.releaseYear;
-    const search = useCallback((signal: AbortSignal) => findArtists(term, signal), [term]);
+    const search = useCallback((signal: AbortSignal) => findArtists(term, signal, history), [term, history]);
     const compare = useCallback(
         (signal: AbortSignal) => loadComparison(selected, filters, signal),
         [selected, filters],
@@ -41,6 +41,8 @@ export function ObservatoryPage() {
     const searchState = useObservatory(term.length >= 2 ? search : null, 250);
     const comparisonState = useObservatory(selected.length ? compare : null, 0, retry, pollWhileIndexing);
     const results = comparisonState.status === "ready" ? comparisonState.data.artists : [];
+    const source = comparisonState.status === "ready" ? comparisonState.data.source : undefined;
+    const fictional = source === "fictional";
     const releaseRetryAt = results.find(({ release_retry_at }) => !!release_retry_at)?.release_retry_at;
     useEffect(() => {
         if (!releaseRetryAt) return;
@@ -78,7 +80,8 @@ export function ObservatoryPage() {
         <div className="room-content observatory">
             <header className="room-heading">
                 <h1>Observatory</h1>
-                <a href="https://kworb.net/spotify/">Kworb · Spotify data ↗</a>
+                {fictional && <span className="observatory-coverage">Fictional demo</span>}
+                {source === "kworb" && <a href="https://kworb.net/spotify/">Kworb · Spotify data ↗</a>}
             </header>
 
             <div className="observatory-views" aria-label="Observatory view" role="group">
@@ -100,13 +103,13 @@ export function ObservatoryPage() {
                             type="search"
                             value={query}
                             onChange={(event) => setQuery(event.target.value)}
-                            placeholder="Search artists on Kworb"
+                            placeholder="Search artists"
                             disabled={selected.length >= maxArtists}
                         />
                         {searchState.status === "loading" && <p role="status">Searching artists…</p>}
                         {searchState.status === "error" && <p role="alert">{searchState.message}</p>}
                         {searchState.status === "ready" && !hits.length && (
-                            <p role="status">No additional matches in Kworb’s catalogue.</p>
+                            <p role="status">No additional artists found.</p>
                         )}
                         {!!hits.length && (
                             <ul className="observatory-results" aria-label="Artist results">
@@ -183,7 +186,9 @@ export function ObservatoryPage() {
 
                 <div className="observatory-report">
                     {comparisonState.status === "ready" && <p className="observatory-coverage">
-                        {history
+                        {fictional
+                                ? "Fictional catalogue snapshot. The release year selects songs by release date. Counts are cumulative at the snapshot date."
+                                : history
                                 ? "Dated song and album stream counts from your local export. Song totals and album rankings use separate records."
                                 : results.some(({ release_cross_editions }) => release_cross_editions)
                                     ? "Kworb stream counts. Release dates use the earliest match Spotify returns for the recording."
@@ -202,7 +207,7 @@ export function ObservatoryPage() {
                         <div className="observatory-loading" role="status">
                             <div className="observatory-load-context">
                                 <strong>{selected.map(({ name }) => name).join(" · ")}</strong>
-                                <p>Loading {history ? "stream history" : "Kworb data"}…</p>
+                                <p>Loading {history ? "stream history" : "catalogue"}…</p>
                             </div>
                             <div className="observatory-kpis" aria-hidden="true">
                                 {[history ? "Imported streams" : "Cumulative streams", "Songs", "Albums"].map((label) => (
@@ -224,21 +229,33 @@ export function ObservatoryPage() {
                             <button type="button" onClick={() => setRetry((current) => current + 1)}>Retry</button>
                         </div>
                     )}
+                    {results.some(({ release_reconnect }) => release_reconnect) && (
+                        <p role="status" className="observatory-coverage">
+                            Reconnect Spotify in the Listening Room to continue checking release dates.
+                        </p>
+                    )}
+                    {history && comparisonState.status === "ready" && results.length === 0 && (
+                        <p role="status" className="observatory-panel">
+                            Search for an artist in your imported dataset to view their stream history.
+                        </p>
+                    )}
                     {(indexing || (!history && (!!releaseYear || !!releaseRetryAt))) && (
-                        <ObservatoryReleaseProgress artists={results} indexing={indexing} />
+                        <ObservatoryReleaseProgress artists={results} indexing={indexing} fictional={fictional} />
                     )}
                     {comparisonState.status === "ready" && noReleaseMatches && !indexing && (
                         <section className="observatory-panel observatory-report-placeholder">
                             <h2>
                                 {incompleteDates
-                                    ? `Spotify release coverage is incomplete for ${releaseYear}`
-                                    : `No verified Spotify release matches for ${releaseYear}`}
+                                    ? `Release coverage is incomplete for ${releaseYear}`
+                                    : `No verified release matches for ${releaseYear}`}
                             </h2>
                             <p>
-                                The filter matches tracks by Spotify ID. Tracks without verified dates are excluded.
+                                Tracks without verified dates are excluded from the year filter.
                             </p>
                             {results.filter(({ undated_tracks }) => !!undated_tracks).map(({ artist, undated_tracks }) => (
-                                <p key={artist.id}>{artist.name} · {undated_tracks} tracks without a verified date</p>
+                                <p key={artist.id}>
+                                    {artist.name} · {undated_tracks} {undated_tracks === 1 ? "track" : "tracks"} without a verified date
+                                </p>
                             ))}
                             <button type="button" onClick={() => setFilters({ view: "snapshot", releaseYear: "" })}>
                                 Show all releases
@@ -254,6 +271,7 @@ export function ObservatoryPage() {
                                 artists={results}
                                 chart={false}
                                 history={history}
+                                fictional={fictional}
                                 releaseYear={releaseYear}
                                 credits={songCredits}
                             />

@@ -1,45 +1,50 @@
 # Observatory
 
-Observatory compares one to six artists using the public tables on Kworb. The backend reads the tables on demand and keeps a bounded in-memory cache for 15 minutes. The room needs network access to Kworb.
+The default dashboard compares up to six fictional artists without credentials or outbound provider requests. Search for Morrowfield or Hollow Coast, add both, and apply the 2023 or 2024 release filter. The song and album snapshots are dated November 30, 2026. The fixtures include year-only, year-month, day-precision and unknown song release dates.
 
-## Kworb views
+| View | What it measures |
+| --- | --- |
+| Catalogue snapshot | Cumulative song and album counts from their respective snapshot dates. Daily figures describe the snapshot's daily count. |
+| Song release year | Cumulative counts for matching songs. Undated tracks still appear in the unfiltered catalogue. Filtering excludes them and does not rank albums without album release metadata. |
+| Imported stream history | Daily counts earned in an explicit UTC date range from an authorized local CSV. The optional release-year filter uses source metadata independently of the activity range. |
+| Chart history, backend only | Published Top 200 eligible streams for the selected market, dates and daily or weekly chart. Off-chart periods and missing observations are unknown. |
+| Experimental ListenBrainz, backend only | Community sample listens from a local index. |
 
-| View | What the filters answer | Source coverage |
-| --- | --- | --- |
-| Catalogue snapshot | Which songs and album editions have the most cumulative streams in the latest published snapshot? | Per-artist Kworb song and album tables. Each table shows its own source date. |
-| Catalogue snapshot with a song release year | Which matched lead-artist songs on Kworb’s release-year list have the most cumulative streams today? | The ranked release-year list is limited. Matches use the published artist and title, allowing an unambiguous trailing feature credit. Album rankings have no release-year coverage. |
-| Chart history | How many Top 200 streams did Kworb publish for the selected dates? | The candidate list is the set of track links in the artist’s Kworb table that have a position for the selected market. That table can list a song with daily entries and no weekly entries. Changing dates keeps the track set fixed. |
-| Imported stream history | Which songs and albums earned the most streams during the selected dates and release year? | Daily, non-cumulative rows from a local historical export. The chart and song total use song rows. Album ranks use separately supplied album rows. |
+A shared recording can appear in multiple artists' catalogues. Lead and featured totals are per artist. Song totals and album rankings may overlap. Add neither across scopes to produce a global total.
 
-First-time chart indexing fetches one track page at a time in the background and can take several minutes for large candidate lists. Parsed histories are cached locally under `data/kworb-chart`. Subsequent date changes reuse the indexed histories. A page counts as checked even when the selected daily or weekly table contains no observations for that market. The dashboard reports dates with data separately. If Kworb requests fail, it reports partial indexing.
+## Provider access
 
-Top 200 streams count only chart-eligible streams on rows published by Kworb. Neither a complete index nor a week with data provides coverage of the artist’s entire catalogue. Songs outside the chart, off-chart dates, and streams filtered by Spotify are absent. A shared track may count in more than one artist’s total.
+Reviewed December 3, 2026. Kworb's FAQ invites readers to graph its data. Its robots file allowed paths for all agents on the review date. Neither document establishes permission for this application's automated collection, caching and public redistribution as a combined workflow. Spotify's Developer Terms limit storage and local caching and require keeping displayed content current and deleting older data. The Developer Policy separately governs permitted app uses and attribution. This review did not establish permission for the live combined workflow.
 
-Chart history rolls up stream observations by published chart date. Weekly records count as published on that date. Daily and weekly values are queried separately. Gaps indicate missing observations, which includes off-chart dates or unavailable historical coverage. Album editions, featured releases, and shared tracks can appear in more than one selected artist’s catalogue. Figures from different artists should not be added together as a deduplicated total.
+The public demo uses fictional data. Live Kworb access, including the backend chart route, is gated behind `RESONANCE_OBSERVATORY_LIVE_PROVIDERS=approved`. Set it only in an environment where the operator has established authorization for this workflow and put the applicable attribution, retention and deletion rules in place. Connecting Spotify alone does not enable live Observatory access. Observatory no longer fetches unauthenticated Spotify track HTML. The Listening Room integration is independent.
 
-The dashboard shows observed streams, songs with observations, lead streams, and featured streams. Chart history uses Kworb’s asterisk to identify a featured credit. Catalogue snapshots use Kworb’s published lead and featured totals. When a selected range spans multiple years, each yearly ranking counts chart observations within that year and the selected range. A partial year uses only the selected dates.
+Raw provider tables, local Spotify caches, historical exports and credentials belong outside Git. The MIT licence covers the repository code. For an authorized installation, retain only permitted temporary caches. Removing the appropriate cached dates from the local data directory discards Observatory's release metadata. This close-out did not approve live use or establish a universal provider retention period.
 
-Historic catalogue-wide song and album stream totals require dated catalogue snapshots. The room displays the latest snapshot and published chart history as distinct metrics.
+[Kworb FAQ](https://kworb.net/faq.html) · [Kworb robots directives](https://kworb.net/robots.txt) · [Spotify Developer Terms](https://developer.spotify.com/terms) · [Spotify Developer Policy](https://developer.spotify.com/policy)
+
+## Release resolution and coverage
+
+For authorized live lookup, Resonance checks the exact Spotify track ID, takes its ISRC, and searches available editions with that same recording identifier. Title similarity alone cannot establish a match. The date means the earliest verified available Spotify edition returned for the recording. The earliest known Spotify edition and a recording's original release date can differ. Source year-only and year-month precision are preserved, and either is sufficient for the year filter.
+
+Reviewed local dates and API-verified recording dates live in separate files. A connected lookup can upgrade an edition-only observation without treating it as cross-edition verification. Invalid cache entries are skipped. Recording dates are written atomically, and the backend schedules at most four queued or in-flight release tasks at a time. Polling advances the remaining work. The UI separates checked counts, verified dates and unresolved tracks, and keeps partial results usable. Spotify's long cooldown survives restarts and resumes on a later refresh, or from the open comparison when its retry time arrives. Rejected tokens stop new lookups until the connection is refreshed.
+
+Backend chart indexing keeps daily and weekly observations separate and uses all candidate track links for the selected market. Song rankings show at most ten entries. The count of indexed pages is distinct from tracks and dates with observations. Historical monthly listeners and comprehensive catalogue-wide historical streaming statistics are deferred pending authorized sources.
 
 ## Load dated streams
 
-Place a UTF-8 CSV at `data/observatory-stream-history.csv`. Use one global count per day, artist, and item. The counts should be the streams earned on the date in UTC. The file is read on demand and stays local.
+Place a UTF-8 CSV at `data/observatory-stream-history.csv` and select **Imported stream history**. Artist search in that view reads the local CSV. An optional `artist_name` column supplies display names, and the fallback label is the artist ID. Dates are UTC and counts are non-cumulative. The import rejects invalid rows and duplicate date, artist, type and item keys.
 
 ```csv
-date,artist_id,item_type,item_id,title,streams,release_year
-2023-01-01,artist-spotify-id,song,song-id,Song title,120,2022
-2023-01-01,artist-spotify-id,album,album-id,Album title,300,2022
+date,artist_id,item_type,item_id,title,streams,release_year,artist_name
+2024-04-01,morrowfield,song,paper-moons,Paper Moons,120,2023,Morrowfield
+2024-04-01,morrowfield,album,tidal-maps,Tidal Maps,300,2023,Morrowfield
 ```
 
-Use Spotify artist IDs matching the search results and independent IDs for songs and albums within the export. Release year can be blank when unknown. Do not add song counts to album counts because streams can overlap. The example above is fictional. Spotify for Artists documents song-stream CSV exports for managed artists. Other artists and complete album history need a source with the relevant coverage and access.
-
-[Spotify for Artists export guide](https://support.spotify.com/in-en/artists/article/exporting-data/) · [Spotify chart methodology](https://support.spotify.com/ve-en/artists/article/understanding-spotify-charts/)
-
-[Kworb Spotify tables](https://kworb.net/spotify/) · [Kworb release-year example](https://kworb.net/spotify/songs_2023.html) · [Kworb methodology and FAQ](https://kworb.net/faq.html)
+Use independent item IDs for songs and albums. Release year can be blank when unknown. Only import data you have permission to use. The chart and song totals use song rows and the album rankings use separate album rows.
 
 ## Local ListenBrainz index
 
-The experimental ListenBrainz adapter remains available through the original local API. Its counts measure community listens, while the Observatory screen uses Kworb.
+The experimental ListenBrainz adapter remains available through the original local API. Its counts measure community listens, while the main dashboard opens on the fictional catalogue.
 
 ### Build the index
 
@@ -51,7 +56,7 @@ The experimental ListenBrainz adapter remains available through the original loc
 .\.venv\Scripts\python scripts/build_observatory_dataset.py path/to/0.listens path/to/1.listens
 ```
 
-The command writes `data/observatory.parquet` atomically. Set `--output` and `RESONANCE_OBSERVATORY_DATASET` together to use a different location. Docker reads the default file from the host data directory. Refresh Observatory after replacing the file. Raw shards and caches belong in an ignored directory such as `data/`.
+The command writes `data/observatory.parquet` atomically. Set `--output` and `RESONANCE_OBSERVATORY_DATASET` together to use a different location. Docker reads the default file from the host data directory. Query the experimental local API after replacing the file. Raw shards and caches belong in an ignored directory such as `data/`.
 
 For a small, artist-filtered dataset, add `--artist <artist-MBID>` for each artist and `--musicbrainz` to look up first-release years and album groups. The importer caches the responses beside the output and spaces requests by at least 1.1 seconds. For large imports, pass existing MusicBrainz-derived metadata CSVs:
 

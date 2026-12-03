@@ -31,6 +31,7 @@ export interface ArtistPerformance {
     release_tracks_pending?: number | null;
     release_retry_at?: string | null;
     release_cross_editions?: boolean;
+    release_reconnect?: boolean;
     observed_chart_dates?: number | null;
     lead_streams?: number | null;
     feature_streams?: number | null;
@@ -52,8 +53,9 @@ async function getObservatory<T>(path: string, params: URLSearchParams, signal: 
     return response.json() as Promise<T>;
 }
 
-export function findArtists(term: string, signal: AbortSignal) {
-    return getObservatory<ObservatoryArtist[]>("artists", new URLSearchParams({ q: term }), signal);
+export function findArtists(term: string, signal: AbortSignal, history = false) {
+    const params = new URLSearchParams({ q: term, view: history ? "history" : "snapshot" });
+    return getObservatory<ObservatoryArtist[]>("artists", params, signal);
 }
 
 export function loadSongArtists(track: string, signal: AbortSignal) {
@@ -79,5 +81,9 @@ export function loadComparison(
             params.set("release_year", filters.releaseYear);
         }
     }
-    return getObservatory<{ artists: ArtistPerformance[]; indexing?: boolean }>("comparison", params, signal);
+    return getObservatory<{
+        artists: ArtistPerformance[];
+        indexing?: boolean;
+        source?: "fictional" | "kworb" | "local";
+    }>("comparison", params, signal);
 }

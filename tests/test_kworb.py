@@ -2,6 +2,7 @@ import time
 from datetime import date
 
 import httpx
+import pytest
 from bs4 import BeautifulSoup
 from fastapi.testclient import TestClient
 
@@ -45,8 +46,8 @@ def test_snapshot_release_filter_joins_by_id_and_uses_earliest_verified_date(tmp
     monkeypatch.setattr(kworb.pages, "load", lambda _: sample)
     result = kworb.snapshot(kworb.KworbArtist(id="artist", name="Artist"), 2026)
     assert [(row.streams, row.release_date) for row in result.songs] == [
-        (2000, date(2026, 1, 1)),
-        (300, date(2026, 2, 1)),
+        (2000, "2026-01-01"),
+        (300, "2026-02-01"),
     ]
     assert result.undated_tracks == 1
     assert result.streams == 2300
@@ -57,6 +58,33 @@ def test_snapshot_and_chart_reject_filters_for_other_metrics():
     endpoint = "/api/observatory/kworb/comparison?artist=0000000000000000000001"
     assert client.get(f"{endpoint}&start=2023-01-01").status_code == 400
     assert client.get(f"{endpoint}&view=chart&start=2023-01-01&end=2023-12-31&release_year=2022").status_code == 400
+    assert client.get(f"{endpoint}&view=chart&start=2023-01-01&end=2023-12-31").status_code == 403
+
+
+def test_fictional_catalogue_comparisons_need_no_provider(monkeypatch):
+    def forbidden():
+        raise AssertionError("The fictional demo contacted Kworb.")
+
+    monkeypatch.setattr(kworb, "artist_index", forbidden)
+    client = TestClient(app, base_url="http://localhost")
+    endpoint = "/api/observatory/kworb/comparison"
+    params = [("artist", f"demo-observatory-{index}") for index in range(6)]
+    response = client.get(endpoint, params=params).json()
+    assert response["source"] == "fictional"
+    assert len(response["artists"]) == 6
+    assert all(len(artist["songs"]) == 4 and len(artist["albums"]) == 1 for artist in response["artists"])
+    filtered = client.get(endpoint, params=[params[0], ("release_year", 2024)]).json()["artists"][0]
+    assert [song["release_date"] for song in filtered["songs"]] == ["2024-06", "2024-10-15"]
+    assert filtered["undated_tracks"] == 1
+    assert filtered["albums"] == []
+
+
+def test_corrupt_release_cache_and_invalid_dates_are_ignored(tmp_path):
+    path = tmp_path / "spotify-release-dates.json"
+    path.write_text("{", encoding="utf-8")
+    assert spotify_releases.release_dates(tmp_path) == {}
+    path.write_text('{"track": {"bad": "2024-14", "valid": "2024"}}', encoding="utf-8")
+    assert spotify_releases.release_dates(tmp_path) == {"track": "2024"}
 
 
 def test_unfiltered_snapshot_indexes_new_artist_for_later_year_filter(tmp_path, monkeypatch):
@@ -73,32 +101,31 @@ def test_unfiltered_snapshot_indexes_new_artist_for_later_year_filter(tmp_path, 
     monkeypatch.setattr(kworb.pages, "load", lambda _: sample)
     calls = []
 
-    def lookup(_client, identifier):
+    def lookup(_client, identifier, _token):
         calls.append(identifier)
-        return {"release": "2026-03-04"}
+        return "2026-03"
 
-    monkeypatch.setattr(spotify_releases, "lookup", lookup)
+    monkeypatch.setattr(spotify_releases, "recording_release_date", lookup)
     artist = kworb.KworbArtist(id="artist", name="Artist")
     try:
-        initial = kworb.snapshot(artist, None, index_releases=True)
+        initial = kworb.snapshot(artist, None, index_releases=True, token="test-token")
         assert initial.release_indexing
         assert (initial.release_tracks_total, initial.release_tracks_pending) == (1, 1)
         assert initial.streams == 42
     finally:
         index.worker.shutdown()
-        index.client.close()
         index.recording_client.close()
 
-    filtered = kworb.snapshot(artist, 2026, index_releases=True)
+    filtered = kworb.snapshot(artist, 2026, index_releases=True, token="test-token")
     assert not filtered.release_indexing
     assert (filtered.release_tracks_total, filtered.release_tracks_pending) == (1, 0)
-    assert filtered.songs[0].release_date == date(2026, 3, 4)
+    assert filtered.songs[0].release_date == "2026-03"
     assert calls == [track_id]
 
 
 def test_recording_search_uses_earliest_matching_isrc_across_pages():
     def edition(isrc, released):
-        return {"external_ids": {"isrc": isrc}, "album": {"release_date": released}}
+        return {"id": "track", "external_ids": {"isrc": isrc}, "album": {"release_date": released}}
 
     def response(request):
         if request.url.path.startswith("/v1/tracks/"):
@@ -109,12 +136,12 @@ def test_recording_search_uses_earliest_matching_isrc_across_pages():
             items = [edition("unrelated", "2020-01-01")]
             next_page = True
         else:
-            items = [edition("USRC12302300", "2023-10-05")]
+            items = [edition("USRC12302300", "2023")]
             next_page = None
         return httpx.Response(200, json={"tracks": {"items": items, "next": next_page}})
 
     with httpx.Client(transport=httpx.MockTransport(response)) as client:
-        assert spotify_releases.recording_release_date(client, "track", "test-token") == "2023-10-05"
+        assert spotify_releases.recording_release_date(client, "track", "test-token") == "2023"
 
 
 def test_recording_metadata_retries_temporary_rate_limit(monkeypatch):
@@ -126,6 +153,19 @@ def test_recording_metadata_retries_temporary_rate_limit(monkeypatch):
 
     with httpx.Client(transport=httpx.MockTransport(lambda _: next(responses))) as client:
         assert spotify_releases.recording_json(client, "https://api.spotify.com/v1/tracks/track") == {"id": "track"}
+
+
+@pytest.mark.parametrize("payload", [
+    {"id": "different-track", "external_ids": {"isrc": "USRC12302300"}},
+    {"id": "track", "external_ids": {}},
+])
+def test_unverified_recording_identity_skips_edition_search(payload):
+    def response(request):
+        assert request.url.path == "/v1/tracks/track"
+        return httpx.Response(200, json=payload)
+
+    with httpx.Client(transport=httpx.MockTransport(response)) as client:
+        assert spotify_releases.recording_release_date(client, "track", "test-token") is None
 
 
 def test_recording_index_respects_saved_spotify_cooldown(tmp_path):
@@ -140,7 +180,6 @@ def test_recording_index_respects_saved_spotify_cooldown(tmp_path):
         assert not index.pending
     finally:
         index.worker.shutdown()
-        index.client.close()
         index.recording_client.close()
 
 
@@ -213,3 +252,18 @@ def test_imported_history_ranks_songs_and_albums_with_independent_filters(tmp_pa
     )
     assert results[0].streams == results[0].songs[0].streams == 55
     assert results[0].albums[0].streams == 70
+
+
+def test_imported_history_rejects_duplicates_outside_selected_range(tmp_path, monkeypatch):
+    source = tmp_path / "stream-history.csv"
+    row = "2021-01-01,artist,song,one,First,25,2020\n"
+    source.write_text(
+        "date,artist_id,item_type,item_id,title,streams,release_year\n" + row * 2,
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(stream_history, "HISTORY_FILE", source)
+    with pytest.raises(ValueError, match="duplicate item dates"):
+        stream_history.historical_streams(
+            [kworb.KworbArtist(id="artist", name="Artist")],
+            date(2023, 1, 1), date(2023, 12, 31), 2022,
+        )

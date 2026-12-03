@@ -3,9 +3,10 @@ import type { ArtistPerformance } from "../api/observatory";
 const numbers = new Intl.NumberFormat();
 const retryTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-export function ObservatoryReleaseProgress({ artists, indexing }: {
+export function ObservatoryReleaseProgress({ artists, indexing, fictional = false }: {
     artists: ArtistPerformance[];
     indexing: boolean;
+    fictional?: boolean;
 }) {
     const tracked = artists.filter(({ release_tracks_total }) => !!release_tracks_total);
     if (!tracked.length) return null;
@@ -13,7 +14,9 @@ export function ObservatoryReleaseProgress({ artists, indexing }: {
 
     return (
         <section className="observatory-panel observatory-release-progress" aria-labelledby="release-progress-heading">
-            <h2 id="release-progress-heading">{indexing ? "Checking Spotify release dates" : "Spotify release coverage"}</h2>
+            <h2 id="release-progress-heading">
+                {indexing ? "Checking Spotify release dates" : fictional ? "Demo release coverage" : "Spotify release coverage"}
+            </h2>
             {indexing && <p>Year-filter results update as dates are verified.</p>}
             {pausedUntil && (
                 <p role="status">
