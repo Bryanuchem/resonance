@@ -41,7 +41,11 @@ function Visual({ title, option }: { title: string; option: EChartsCoreOption })
     );
 }
 
-const countAxis = { type: "value", axisLabel: { formatter: (value: number) => compact.format(value) } };
+const countAxis = {
+    type: "value",
+    splitNumber: 4,
+    axisLabel: { hideOverlap: true, formatter: (value: number) => compact.format(value) },
+};
 const grid = { left: 55, top: 38, right: 20, bottom: 42 };
 
 function rankingOptions(

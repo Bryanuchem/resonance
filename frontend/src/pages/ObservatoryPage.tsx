@@ -213,36 +213,44 @@ export function ObservatoryPage() {
                 </aside>
 
                 <div className="observatory-report">
-                    {chart && (
+                    {chart && selected.length > 0 && (
                         <p className="observatory-scope">
                             {markets[filters.market as keyof typeof markets]} · {filters.frequency} ·{" "}
                             {filters.start} through {filters.end}
                         </p>
                     )}
-                    <p className="observatory-coverage">
+                    {comparisonState.status === "ready" && <p className="observatory-coverage">
                         {chart
                             ? "All songs Kworb lists for the selected market. Missing chart observations are unknown. The dates filter the same track set."
                             : history
                                 ? "Dated song and album stream counts from your local export. Song totals and album rankings use separate records."
                                 : "Cumulative and daily figures from Kworb snapshots. Release-year filtering covers matched lead-artist songs."}
-                    </p>
+                    </p>}
                     {!selected.length && (
-                        <section className="observatory-panel">
+                        <section className="observatory-panel observatory-report-placeholder">
                             <h2>Choose an artist to explore</h2>
-                            <p>Add more artists to compare the same metric.</p>
+                            <p>Search for one artist, or add more for a side-by-side comparison.</p>
+                            <button type="button" onClick={() => document.getElementById("observatory-search")?.focus()}>
+                                Find an artist
+                            </button>
                         </section>
                     )}
                     {comparisonState.status === "loading" && (
                         <div className="observatory-loading" role="status">
-                            <p>Loading {history ? "stream history" : "Kworb data"}…</p>
+                            <div className="observatory-load-context">
+                                <strong>{selected.map(({ name }) => name).join(" · ")}</strong>
+                                <p>Loading {history ? "stream history" : "Kworb data"}…</p>
+                            </div>
                             <div className="observatory-kpis" aria-hidden="true">
-                                {[0, 1, 2, 3].map((position) => (
-                                    <div key={position} className="observatory-panel observatory-skeleton-card">
-                                        <span /><span />
+                                {[chart ? "Chart streams" : "Streams", "Songs", "Lead streams", "Featured streams"].map((label) => (
+                                    <div key={label} className="observatory-panel observatory-skeleton-card">
+                                        <h2>{label}</h2>
+                                        <span />
                                     </div>
                                 ))}
                             </div>
                             <div className="observatory-panel observatory-skeleton-chart" aria-hidden="true">
+                                <h2>{dated ? "Monthly trend" : "Catalogue rankings"}</h2>
                                 <span /><span /><span />
                             </div>
                         </div>
@@ -266,6 +274,13 @@ export function ObservatoryPage() {
                                         </p>
                                     ))}
                                 </div>
+                            )}
+                            {chart && !indexing && results.some((result) => result.streams === null) && (
+                                <p className="observatory-coverage">
+                                    No {markets[filters.market as keyof typeof markets]} {filters.frequency} chart
+                                    observations in this period for{" "}
+                                    {results.filter((result) => result.streams === null).map(({ artist }) => artist.name).join(", ")}.
+                                </p>
                             )}
                             {comparisonState.data.indexing ? (
                                 <p className="observatory-panel" role="status">

@@ -7,6 +7,7 @@ const artists = [
 ];
 const songId = "0000000000000000000001";
 const soloSongId = "0000000000000000000002";
+const soundtrackId = "0000000000000000000003";
 
 test("keeps the artist selection while switching between Kworb filters", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
@@ -14,10 +15,13 @@ test("keeps the artist selection while switching between Kworb filters", async (
     await page.route((url) => url.pathname.startsWith("/api/observatory/kworb/"), async (route) => {
         const url = new URL(route.request().url());
         if (url.pathname.endsWith("/song-artists")) {
+            const track = url.searchParams.get("track");
             await route.fulfill({
-                json: url.searchParams.get("track") === soloSongId
+                json: track === soloSongId
                     ? ["Morrowfield"]
-                    : ["Morrowfield", "Hollow Coast"],
+                    : track === soundtrackId
+                        ? ["Metro Boomin", "Don Toliver", "Wizkid", "BEAM", "Toian"]
+                        : ["Morrowfield", "Hollow Coast"],
             });
             return;
         }
@@ -41,6 +45,12 @@ test("keeps the artist selection while switching between Kworb filters", async (
                 songs: [
                     { id: songId, title: "* Paper Moons (feat. Hollow Coast)", streams: 9, daily: 1 },
                     { id: soloSongId, title: "Amber Sky", streams: 6, daily: 1 },
+                    {
+                        id: soundtrackId,
+                        title: "* Link Up (Metro Boomin & Don Toliver, Wizkid feat. BEAM & Toian) - Spider-Verse Remix (Spider-Man: A",
+                        streams: 5,
+                        daily: 1,
+                    },
                 ],
                 albums: chart ? [] : [{ id: "album", title: "Tidal Maps", streams: 9, daily: 1 }],
                 chart_tracks: 5,
@@ -57,6 +67,7 @@ test("keeps the artist selection while switching between Kworb filters", async (
     });
 
     await page.goto("/observatory");
+    expect((await page.getByRole("button", { name: "Chart history" }).boundingBox()).height).toBeLessThan(60);
     const search = page.getByRole("searchbox", { name: "Find artists" });
     for (const artist of artists) {
         await search.fill(artist.name.slice(0, 5));
@@ -69,6 +80,9 @@ test("keeps the artist selection while switching between Kworb filters", async (
     await expect(song.getByText("Morrowfield ft Hollow Coast", { exact: true })).toBeVisible();
     const solo = page.locator(".observatory-song").filter({ hasText: "Amber Sky" }).first();
     await expect(solo.getByText("Morrowfield", { exact: true })).toBeVisible();
+    const soundtrack = page.locator(".observatory-song").filter({ hasText: "Link Up" }).first();
+    await expect(soundtrack.getByText("Link Up", { exact: true })).toBeVisible();
+    await expect(soundtrack.getByText("Metro Boomin, Don Toliver & Wizkid ft BEAM & Toian")).toBeVisible();
     await page.getByLabel("Song release year").selectOption("2022");
     await page.getByRole("button", { name: "Apply filters" }).click();
     await expect.poll(() => applied?.get("release_year")).toBe("2022");
@@ -95,4 +109,13 @@ test("keeps the artist selection while switching between Kworb filters", async (
     expect(await page.evaluate(() =>
         document.documentElement.scrollWidth <= document.documentElement.clientWidth,
     )).toBe(true);
+    await page.setViewportSize({ width: 1600, height: 900 });
+    const charts = await page.locator(".observatory-visual-grid").evaluate((grid) => {
+        const panels = [...grid.querySelectorAll(":scope > .observatory-visual")];
+        return {
+            grid: grid.getBoundingClientRect().width,
+            occupied: panels.reduce((width, card) => width + card.getBoundingClientRect().width, 0),
+        };
+    });
+    expect(charts.occupied / charts.grid).toBeGreaterThan(0.95);
 });

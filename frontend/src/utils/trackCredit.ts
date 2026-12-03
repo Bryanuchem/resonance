@@ -21,7 +21,7 @@ export function formatTrackCredit(title: string, fallback: string, artists?: str
     };
 }
 
-function joinArtists(names: string[]): string {
+export function joinArtists(names: string[]): string {
     return names.length < 2
         ? (names[0] ?? "")
         : `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}`;
