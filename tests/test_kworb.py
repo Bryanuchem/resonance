@@ -85,6 +85,13 @@ def test_published_credits_are_taken_from_the_artists_line_only():
     """, "html.parser")
     assert kworb.published_artists(sample) == ["PARTYNEXTDOOR", "Drake", "Yebba"]
 
+    solo = BeautifulSoup("""
+        <div>Title: Family Matters<br>
+        Artist: <a href="../artist/0000000000000000000001.html">Drake</a><br>
+        <a href="../artist/0000000000000000000002.html">Unrelated artist</a></div>
+    """, "html.parser")
+    assert kworb.published_artists(solo) == ["Drake"]
+
 
 def test_imported_history_ranks_songs_and_albums_with_independent_filters(tmp_path, monkeypatch):
     source = tmp_path / "stream-history.csv"

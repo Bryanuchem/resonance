@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { BarChart } from "echarts/charts";
+import { BarChart, PieChart } from "echarts/charts";
 import { AriaComponent, GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
 import { init, use, type EChartsCoreOption } from "echarts/core";
 import { SVGRenderer } from "echarts/renderers";
@@ -7,7 +7,7 @@ import { SVGRenderer } from "echarts/renderers";
 import type { ArtistPerformance } from "../api/observatory";
 import { displaySong, ObservatorySong, type SongCredits } from "./ObservatorySong";
 
-use([BarChart, AriaComponent, GridComponent, LegendComponent, TooltipComponent, SVGRenderer]);
+use([BarChart, PieChart, AriaComponent, GridComponent, LegendComponent, TooltipComponent, SVGRenderer]);
 
 const compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
 const exact = new Intl.NumberFormat();
@@ -81,8 +81,8 @@ export function ObservatoryMetrics({ artists, chart }: {
     const rows = [
         { label: chart ? "Observed chart streams" : "Reported streams", value: (row: ArtistPerformance) => row.streams },
         { label: chart ? "Songs with observations" : "Songs in result", value: (row: ArtistPerformance) => row.observed_tracks },
-        { label: "Lead streams", value: (row: ArtistPerformance) => row.lead_streams },
-        { label: "Featured streams", value: (row: ArtistPerformance) => row.feature_streams },
+        { label: "Lead streams", value: (row: ArtistPerformance) => row.streams == null ? null : row.lead_streams },
+        { label: "Featured streams", value: (row: ArtistPerformance) => row.streams == null ? null : row.feature_streams },
     ];
     return (
         <section className="observatory-kpis" aria-label="Key metrics">
@@ -116,6 +116,64 @@ function MetricValue({ count }: { count: number | null | undefined }) {
     return <span title={full} aria-label={full}>{count >= 1_000_000 ? compact.format(count) : full}</span>;
 }
 
+const percentage = new Intl.NumberFormat(undefined, {
+    style: "percent",
+    maximumFractionDigits: 1,
+});
+
+function CreditShare({ artists }: { artists: ArtistPerformance[] }) {
+    return (
+        <section className="observatory-panel observatory-credit-share">
+            <h2>Lead vs featured streams</h2>
+            <div className="observatory-credit-key" aria-hidden="true">
+                <span>Lead</span>
+                <span>Featured</span>
+            </div>
+            <div className="observatory-credit-grid">
+                {artists.map(({ artist, lead_streams, feature_streams }) => {
+                    const lead = lead_streams ?? 0;
+                    const featured = feature_streams ?? 0;
+                    const total = lead + featured;
+                    return (
+                        <div key={artist.id} className="observatory-credit-artist">
+                            {total > 0 ? <Visual title={artist.name} option={{
+                                tooltip: {
+                                    renderMode: "richText",
+                                    formatter: ({ name, value, percent }: {
+                                        name: string;
+                                        value: number;
+                                        percent: number;
+                                    }) => `${name}\n${exact.format(value)} streams · ${percentage.format(percent / 100)}`,
+                                },
+                                series: [{
+                                    type: "pie",
+                                    radius: "72%",
+                                    center: ["50%", "50%"],
+                                    label: { show: false },
+                                    data: [
+                                        { name: "Lead", value: lead, itemStyle: { color: colors[0] } },
+                                        { name: "Featured", value: featured, itemStyle: { color: colors[1] } },
+                                    ],
+                                }],
+                            }} /> : (
+                                <div className="observatory-credit-empty">
+                                    <h3>{artist.name}</h3>
+                                    <p>No credited stream observations.</p>
+                                </div>
+                            )}
+                            {total > 0 && (
+                                <p className="observatory-credit-percent">
+                                    {percentage.format(lead / total)} lead · {percentage.format(featured / total)} featured
+                                </p>
+                            )}
+                        </div>
+                    );
+                })}
+            </div>
+        </section>
+    );
+}
+
 export function ObservatoryVisuals({
     artists, chart, credits,
 }: {
@@ -128,14 +186,7 @@ export function ObservatoryVisuals({
 
     return (
         <div className="observatory-visual-grid">
-            <Visual title="Lead vs featured streams" option={{
-                grid, legend: { top: 4 }, xAxis: { type: "category", data: names },
-                yAxis: countAxis,
-                series: [
-                    { name: "Lead", type: "bar", stack: "credit", data: artists.map((row) => row.lead_streams ?? null) },
-                    { name: "Featured", type: "bar", stack: "credit", data: artists.map((row) => row.feature_streams ?? null) },
-                ],
-            }} />
+            <CreditShare artists={artists} />
             {chart ? (
                 <Visual title="Streams by calendar year" option={{
                     grid, legend: { top: 4 }, xAxis: { type: "category", data: years },
@@ -171,6 +222,7 @@ export function ObservatoryYearRankings({ artists, credits }: {
             {artists.map(({ artist, years }) => (
                 <div key={artist.id} className="observatory-year-block">
                     <h3>{artist.name}</h3>
+                    {!years?.length && <p>No chart observations in the selected period.</p>}
                     <div className="observatory-year-grid">
                         {years?.map(({ year, songs, streams }) => (
                             <div key={year}>

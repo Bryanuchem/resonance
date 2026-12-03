@@ -166,7 +166,7 @@ def snapshot_date(document):
 
 
 def published_artists(document):
-    marker = document.find(string=re.compile(r"^\s*Artists:\s*$"))
+    marker = document.find(string=re.compile(r"^\s*Artists?:\s*$"))
     artists = []
     for element in marker.next_siblings if marker is not None else ():
         if getattr(element, "name", None) == "br":
