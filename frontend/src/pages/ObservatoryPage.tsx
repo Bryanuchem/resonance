@@ -53,7 +53,7 @@ export function ObservatoryPage() {
     const indexing = comparisonState.status === "ready" && comparisonState.data.indexing === true;
     const incompleteDates = results.some(({ undated_tracks }) => !!undated_tracks);
     const noReleaseMatches = !history && !!releaseYear && results.every(({ songs }) => !songs.length);
-    const songCredits = useObservatorySongCredits(results, !history);
+    const songCredits = useObservatorySongCredits(results, !history || fictional);
     const hits = searchState.status === "ready"
         ? searchState.data.filter((hit) => !selected.some((artist) => artist.id === hit.id))
         : [];
@@ -186,7 +186,9 @@ export function ObservatoryPage() {
 
                 <div className="observatory-report">
                     {comparisonState.status === "ready" && <p className="observatory-coverage">
-                        {fictional
+                        {fictional && history
+                                ? `Fictional song streams for ${pastYear}. Monthly totals use the selected days. Gaps mark months without observations.`
+                                : fictional
                                 ? "Fictional catalogue snapshot. The release year selects songs by release date. Counts are cumulative at the snapshot date."
                                 : history
                                 ? "Dated song and album stream counts from your local export. Song totals and album rankings use separate records."
@@ -236,7 +238,7 @@ export function ObservatoryPage() {
                     )}
                     {history && comparisonState.status === "ready" && results.length === 0 && (
                         <p role="status" className="observatory-panel">
-                            Search for an artist in your imported dataset to view their stream history.
+                            Search for an artist with stream history in this view.
                         </p>
                     )}
                     {(indexing || (!history && (!!releaseYear || !!releaseRetryAt))) && (
@@ -266,7 +268,7 @@ export function ObservatoryPage() {
                         <>
                             {results.length === 1 && <h2 className="observatory-report-artist">{results[0].artist.name}</h2>}
                             <ObservatoryMetrics artists={results} chart={false} />
-                            {history && <ObservatoryTrend artists={results} chart={false} />}
+                            {history && <ObservatoryTrend artists={results} chart={false} fictional={fictional} />}
                             <ObservatoryRankings
                                 artists={results}
                                 chart={false}

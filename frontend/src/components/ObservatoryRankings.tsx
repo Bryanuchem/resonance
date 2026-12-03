@@ -87,7 +87,7 @@ export function ObservatoryRankings({
                             !!result.chart_failed && <p role="status">
                                 Partial coverage. {result.chart_failed} track histories were unavailable.
                             </p>
-                        ) : (history || !releaseYear) && (
+                        ) : ((!fictional && history) || (!history && !releaseYear)) && (
                             <>
                                 {result.albums_as_of && <p>Albums snapshot · {result.albums_as_of}</p>}
                                 <Ranking title="Albums" entries={result.albums} chart={false} />

@@ -8,7 +8,7 @@ from app.constants.spotify import SESSION_COOKIE
 from app.core.settings import settings
 from app.schema.kworb import KworbArtist, KworbComparison
 from app.service import kworb, observatory_demo, spotify
-from app.service.stream_history import historical_streams, history_artist_index
+from app.service.stream_history import has_history_file, historical_streams, history_artist_index
 
 router = APIRouter(prefix="/observatory/kworb", tags=["Observatory"])
 
@@ -45,7 +45,8 @@ def artists(
         return []
     if view == "history":
         try:
-            return [artist for artist in history_artist_index().values() if term in artist.name.casefold()][:20]
+            index = history_artist_index() if has_history_file() else observatory_demo.ARTISTS
+            return [artist for artist in index.values() if term in artist.name.casefold()][:20]
         except (OSError, TypeError, ValueError, AttributeError) as error:
             raise HTTPException(422, "Check the format of the historical stream CSV.") from error
     if not settings.observatory_live_providers:
@@ -75,10 +76,11 @@ def comparison(
         raise HTTPException(400, "Release year is available for snapshots and imported stream history.")
     if view == "chart" and not settings.observatory_live_providers:
         raise HTTPException(403, "Live chart history requires authorized provider access.")
+    fictional_history = view == "history" and not has_history_file()
     try:
         if view == "history":
             try:
-                index = history_artist_index()
+                index = observatory_demo.ARTISTS if fictional_history else history_artist_index()
             except (OSError, TypeError, ValueError, AttributeError) as error:
                 raise HTTPException(422, "Check the format of the historical stream CSV.") from error
         else:
@@ -95,12 +97,15 @@ def comparison(
             results = [result for result, _ in histories]
             indexing = any(active for _, active in histories)
         elif view == "history":
+            rows = observatory_demo.history_rows(selected, start, end) if fictional_history else None
             try:
-                results = historical_streams(selected, start, end, release_year)
+                results = historical_streams(selected, start, end, release_year, rows=rows)
             except (OSError, TypeError, ValueError, AttributeError) as error:
                 raise HTTPException(422, "Check the format of the historical stream CSV.") from error
             if results is None:
                 raise HTTPException(404, "Add a dated stream export to data/observatory-stream-history.csv.")
+            if fictional_history:
+                return KworbComparison(artists=results, source="fictional")
         else:
             results = [
                 kworb.snapshot(item, release_year, index_releases=True, token=token)

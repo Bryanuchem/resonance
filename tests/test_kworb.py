@@ -267,3 +267,35 @@ def test_imported_history_rejects_duplicates_outside_selected_range(tmp_path, mo
             [kworb.KworbArtist(id="artist", name="Artist")],
             date(2023, 1, 1), date(2023, 12, 31), 2022,
         )
+
+
+def test_history_view_uses_fictional_months_until_a_csv_exists(tmp_path, monkeypatch):
+    source = tmp_path / "stream-history.csv"
+    monkeypatch.setattr(stream_history, "HISTORY_FILE", source)
+    client = TestClient(app, base_url="http://localhost")
+    year = date.today().year - 1
+    root = "/api/observatory/kworb"
+    search = client.get(f"{root}/artists", params={"q": "Hollow", "view": "history"})
+    assert search.json()[0]["name"] == "Hollow Coast"
+
+    params = [
+        ("artist", "demo-observatory-0"), ("artist", "demo-observatory-1"),
+        ("view", "history"), ("start", f"{year}-04-01"), ("end", f"{year}-06-30"),
+        ("release_year", "2023"),
+    ]
+    result = client.get(f"{root}/comparison", params=params).json()
+    assert result["source"] == "fictional"
+    assert len(result["artists"][0]["trend"]) == 3
+    assert [point["month"] for point in result["artists"][1]["trend"]] == [
+        f"{year}-04-01", f"{year}-06-01",
+    ]
+    assert [song["title"] for song in result["artists"][0]["songs"]] == ["Paper Moons"]
+
+    source.write_text(
+        "date,artist_id,item_type,item_id,title,streams,release_year\n"
+        f"{year}-04-01,demo-observatory-0,song,local-id,Local song,42,2023\n",
+        encoding="utf-8",
+    )
+    result = client.get(f"{root}/comparison", params=params).json()
+    assert result["source"] == "local"
+    assert [artist["streams"] for artist in result["artists"]] == [42]

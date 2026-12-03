@@ -32,6 +32,12 @@ Backend chart indexing keeps daily and weekly observations separate and uses all
 
 ## Load dated streams
 
+Without a local export, **Imported stream history** opens a fictional, song-only
+history for the previous calendar year. It uses the same date and release-year
+filters as CSV imports. Hollow Coast has a deliberate gap in May to demonstrate
+missing observations. Adding a local export replaces the fictional data in
+this view.
+
 Place a UTF-8 CSV at `data/observatory-stream-history.csv` and select **Imported stream history**. Artist search in that view reads the local CSV. An optional `artist_name` column supplies display names, and the fallback label is the artist ID. Dates are UTC and counts are non-cumulative. The import rejects invalid rows and duplicate date, artist, type and item keys.
 
 ```csv

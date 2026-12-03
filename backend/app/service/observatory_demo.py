@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 from app.schema.kworb import KworbArtist, KworbPerformance, KworbRank
 
@@ -15,6 +15,7 @@ ARTISTS = {
     for index, row in enumerate(CATALOGUE)
 }
 SNAPSHOT = date(2026, 11, 30)
+MONTHLY_ACTIVITY = (72, 83, 78, 98, 89, 124, 112, 130, 105, 119, 141, 133)
 
 
 def credits(track_id: str) -> list[str]:
@@ -25,6 +26,26 @@ def credits(track_id: str) -> list[str]:
     if not artist:
         return []
     return ["Fern Atlas", artist.name] if track_id.endswith("2") else [artist.name]
+
+
+def history_rows(artists: list[KworbArtist], start: date, end: date):
+    """Simulate daily counts so the demo uses the same date filters as a local import."""
+    year = date.today().year - 1
+    first = max(start, date(year, 1, 1))
+    last = min(end, date(year, 12, 31))
+    song_sets = [(artist, snapshot(artist, None).songs) for artist in artists]
+
+    for offset in range((last - first).days + 1):
+        day = first + timedelta(days=offset)
+        for artist, songs in song_sets:
+            is_hollow_coast = artist.name == "Hollow Coast"
+            if is_hollow_coast and day.month == 5:
+                continue
+            activity = MONTHLY_ACTIVITY[(day.month - 1 + 3 * is_hollow_coast) % 12]
+            for song in songs:
+                count = (song.daily or 0) * activity // 100
+                release_year = song.release_date[:4] if song.release_date else ""
+                yield day, artist.id, "song", song.id, song.title, count, release_year, artist.name
 
 
 def snapshot(artist: KworbArtist, release_year: int | None) -> KworbPerformance:

@@ -41,15 +41,20 @@ def history_artist_index():
     }
 
 
-def historical_streams(artists, start, end, release_year):
-    if not HISTORY_FILE.is_file():
-        return None
+def has_history_file() -> bool:
+    return HISTORY_FILE.is_file()
 
+
+def historical_streams(artists, start, end, release_year, *, rows=None):
+    if rows is None:
+        if not has_history_file():
+            return None
+        rows = history_rows()
     selected = {artist.id for artist in artists}
     counts = {artist.id: {"song": Counter(), "album": Counter()} for artist in artists}
     months = {artist.id: Counter() for artist in artists}
     names = {}
-    for day, artist, kind, identifier, title, count, year, _ in history_rows():
+    for day, artist, kind, identifier, title, count, year, _ in rows:
         if artist not in selected or not start <= day <= end:
             continue
         if release_year is not None and year != str(release_year):
