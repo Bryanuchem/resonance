@@ -52,17 +52,20 @@ function rankingOptions(
     artists: ArtistPerformance[],
     field: "songs" | "albums",
     credits: SongCredits,
+    sortByDaily = false,
 ): EChartsCoreOption {
     const tracks = artists.flatMap((row, index) => row[field].slice(0, 5).map((song) => {
         const display = field === "songs" ? displaySong(song, credits) : { title: song.title, artists: "" };
         return {
             ...song,
-            catalogueArtist: row.artist.name,
+            count: sortByDaily ? song.daily : song.streams,
+            selectedArtist: row.artist.name,
             itemStyle: { color: colors[index] },
             displayTitle: display.title,
             label: display.artists ? `${display.artists} - ${display.title}` : display.title,
         };
-    })).sort((left, right) => right.streams - left.streams).slice(0, 8);
+    })).filter(({ count }) => count !== null)
+        .sort((left, right) => (right.count ?? 0) - (left.count ?? 0)).slice(0, 8);
 
     return {
         grid: { left: 135, top: 14, right: 25, bottom: 25 },
@@ -70,7 +73,7 @@ function rankingOptions(
         tooltip: {
             renderMode: "richText",
             formatter: ({ dataIndex, value }: { dataIndex: number; value: number }) =>
-                `${tracks[dataIndex].label}\nCatalogue: ${tracks[dataIndex].catalogueArtist}\n${exact.format(value)} streams`,
+                `${tracks[dataIndex].label}\nIncluded for ${tracks[dataIndex].selectedArtist}\n${exact.format(value)} ${sortByDaily ? "daily " : ""}streams`,
         },
         yAxis: {
             type: "category", inverse: true, data: tracks.map(({ displayTitle }) => displayTitle),
@@ -78,43 +81,82 @@ function rankingOptions(
         },
         series: [{
             type: "bar",
-            data: tracks.map(({ streams, itemStyle }) => ({ value: streams, itemStyle })),
+            data: tracks.map(({ count, itemStyle }) => ({ value: count, itemStyle })),
         }],
     };
 }
 
-export function ObservatoryMetrics({ artists, chart }: {
+export function ObservatoryMetrics({ artists, chart, history = false }: {
     artists: ArtistPerformance[];
     chart: boolean;
+    history?: boolean;
 }) {
+    if (!artists.length) return null;
+
+    const daily = { label: "Daily streams at snapshot", value: (row: ArtistPerformance) => row.daily };
+    const hasDaily = !chart && !history && artists.some((row) => row.daily != null);
+    const solo = { label: "Solo streams", value: (row: ArtistPerformance) => row.solo_streams };
+    const hasSolo = artists.some((row) => row.solo_streams != null);
     const rows = [
-        { label: chart ? "Top 200 chart streams" : "Reported streams", value: (row: ArtistPerformance) => row.streams },
+        { label: chart ? "Top 200 chart streams" : history ? "Period streams" : "Reported streams", value: (row: ArtistPerformance) => row.streams },
         { label: chart ? "Songs with chart counts" : "Songs in result", value: (row: ArtistPerformance) => row.observed_tracks },
         { label: chart ? "Lead chart streams" : "Lead streams", value: (row: ArtistPerformance) => row.streams == null ? null : row.lead_streams },
+        ...(hasSolo ? [solo] : []),
         { label: chart ? "Featured chart streams" : "Featured streams", value: (row: ArtistPerformance) => row.streams == null ? null : row.feature_streams },
     ];
+    if (artists.length > 1) {
+        const metrics = hasDaily ? [rows[0], daily, ...rows.slice(1)] : rows;
+        const comparable = metrics.filter(({ value }) => artists.some((row) => value(row) != null));
+        if (!comparable.length) return null;
+        return (
+            <section aria-labelledby="artist-comparison-heading">
+                <h2 id="artist-comparison-heading">Artist comparison</h2>
+                <div className="observatory-comparison-grid">
+                    {comparable.map(({ label, value }) => {
+                        const values = artists.map(value);
+                        const max = Math.max(1, ...values.map((count) => count ?? 0));
+                        return (
+                            <article className="observatory-panel" key={label}>
+                                <h3>{label}</h3>
+                                <ul className="observatory-comparison-bars" aria-label={label}>
+                                    {artists.map(({ artist }, index) => (
+                                        <li key={artist.id}>
+                                            <div className="observatory-comparison-label">
+                                                <span>{artist.name}</span>
+                                                <strong>
+                                                    {values[index] == null ? "Unavailable" : <MetricValue count={values[index]} />}
+                                                </strong>
+                                            </div>
+                                            <div className="observatory-bar" aria-hidden="true">
+                                                <span style={{
+                                                    width: `${(values[index] ?? 0) / max * 100}%`,
+                                                    backgroundColor: colors[index],
+                                                }} />
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </article>
+                        );
+                    })}
+                </div>
+                {hasSolo && <p className="observatory-coverage">Solo streams are included in lead streams.</p>}
+            </section>
+        );
+    }
+
+    const cards = hasDaily ? [rows[0], daily, ...rows.slice(2)] : rows;
     return (
         <section className="observatory-kpis" aria-label="Key metrics">
-            {rows.map(({ label, value }) => (
+            {cards.map(({ label, value }) => (
                 <article className="observatory-panel" key={label}>
                     <h2>{label}</h2>
-                    {artists.length === 1 ? (
-                        <p className="observatory-single-metric">
-                            <MetricValue count={value(artists[0])} />
-                        </p>
-                    ) : <dl>
-                        {artists.map((artist) => {
-                            const count = value(artist);
-                            return (
-                                <div key={artist.artist.id}>
-                                    <dt>{artist.artist.name}</dt>
-                                    <dd><MetricValue count={count} /></dd>
-                                </div>
-                            );
-                        })}
-                    </dl>}
+                    <p className="observatory-single-metric">
+                        <MetricValue count={value(artists[0])} />
+                    </p>
                 </article>
             ))}
+            {hasSolo && <p className="observatory-coverage observatory-kpi-note">Solo streams are included in lead streams.</p>}
         </section>
     );
 }
@@ -184,14 +226,15 @@ function CreditShare({ artists, chart }: { artists: ArtistPerformance[]; chart: 
 }
 
 export function ObservatoryVisuals({
-    artists, chart, credits,
+    artists, chart, credits, sortByDaily = false,
 }: {
     artists: ArtistPerformance[];
     chart: boolean;
     credits: SongCredits;
+    sortByDaily?: boolean;
 }) {
-    const names = artists.map(({ artist }) => artist.name);
     const years = [...new Set(artists.flatMap((artist) => artist.years?.map(({ year }) => year) ?? []))].sort();
+    const metric = sortByDaily ? "daily" : "cumulative";
 
     return (
         <div className="observatory-visual-grid">
@@ -206,7 +249,7 @@ export function ObservatoryVisuals({
                     ))}
                 </ul>
             )}
-            {chart ? (
+            {chart && (
                 <Visual title="Chart streams by calendar year" option={{
                     grid, legend: { top: 4 }, xAxis: { type: "category", data: years },
                     yAxis: countAxis,
@@ -215,22 +258,13 @@ export function ObservatoryVisuals({
                         data: years.map((year) => row.years?.find((entry) => entry.year === year)?.streams ?? null),
                     })),
                 }} />
-            ) : (
-                <Visual title="Daily streams at snapshot" option={{
-                    grid, xAxis: { type: "category", data: names }, yAxis: countAxis,
-                    series: [{
-                        type: "bar",
-                        data: artists.map((row, index) => ({
-                            value: row.daily,
-                            itemStyle: { color: colors[index] },
-                        })),
-                    }],
-                }} />
             )}
-            <Visual title={chart ? "Highest-streamed chart tracks" : "Top songs by cumulative streams"}
-                option={rankingOptions(artists, "songs", credits)} />
-            {!chart && <Visual title="Top albums by cumulative streams"
-                option={rankingOptions(artists, "albums", credits)} />}
+            <Visual title={chart ? "Highest-streamed chart tracks" : `Top songs by ${metric} streams`}
+                option={rankingOptions(artists, "songs", credits, sortByDaily)} />
+            {!chart && (!sortByDaily || artists.some(({ albums }) => albums.some(({ daily }) => daily !== null))) && (
+                <Visual title={`Top albums by ${metric} streams`}
+                    option={rankingOptions(artists, "albums", credits, sortByDaily)} />
+            )}
         </div>
     );
 }

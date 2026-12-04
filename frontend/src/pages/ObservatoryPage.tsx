@@ -3,8 +3,10 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
     findArtists,
     loadComparison,
+    songLimits,
     type ObservatoryArtist,
     type ObservatoryFilters,
+    type SongLimit,
 } from "../api/observatory";
 import { ObservatoryReleaseProgress } from "../components/ObservatoryReleaseProgress";
 import { ObservatoryRankings } from "../components/ObservatoryRankings";
@@ -30,13 +32,15 @@ export function ObservatoryPage() {
     const [selected, setSelected] = useState<ObservatoryArtist[]>([]);
     const [filters, setFilters] = useState<Exclude<ObservatoryFilters, { view: "chart" }>>({ view: "snapshot", releaseYear: "" });
     const [retry, setRetry] = useState(0);
+    const [songLimit, setSongLimit] = useState<SongLimit>("10");
     const term = query.trim();
     const history = filters.view === "history";
     const releaseYear = filters.releaseYear;
+    const sortByDaily = filters.view === "snapshot" && filters.sortBy === "daily";
     const search = useCallback((signal: AbortSignal) => findArtists(term, signal, history), [term, history]);
     const compare = useCallback(
-        (signal: AbortSignal) => loadComparison(selected, filters, signal),
-        [selected, filters],
+        (signal: AbortSignal) => loadComparison(selected, filters, signal, songLimit),
+        [selected, filters, songLimit],
     );
     const searchState = useObservatory(term.length >= 2 ? search : null, 250);
     const comparisonState = useObservatory(selected.length ? compare : null, 0, retry, pollWhileIndexing);
@@ -72,7 +76,11 @@ export function ObservatoryPage() {
             }
             setFilters({ view: "history", start, end, releaseYear: String(data.get("release_year")) });
         } else {
-            setFilters({ view: "snapshot", releaseYear: String(data.get("release_year")) });
+            setFilters({
+                view: "snapshot",
+                releaseYear: String(data.get("release_year")),
+                sortBy: data.get("sort_by") === "daily" ? "daily" : "cumulative",
+            });
         }
     }
 
@@ -80,8 +88,20 @@ export function ObservatoryPage() {
         <div className="room-content observatory">
             <header className="room-heading">
                 <h1>Observatory</h1>
-                {fictional && <span className="observatory-coverage">Fictional demo</span>}
-                {source === "kworb" && <a href="https://kworb.net/spotify/">Kworb · Spotify data ↗</a>}
+                <div className="observatory-heading-tools">
+                    {fictional && <span className="observatory-coverage">Fictional demo</span>}
+                    {!history && !fictional && comparisonState.status === "ready" && (
+                        <a className="observatory-spotify-source" href="https://kworb.net/spotify/">
+                            <span className="observatory-spotify-mark">
+                                <img src="/spotify-white.png" alt="Spotify" />
+                            </span>
+                            <span>Data via Kworb ↗</span>
+                        </a>
+                    )}
+                    {!history && (
+                        <ObservatoryReleaseProgress artists={results} indexing={indexing} fictional={fictional} />
+                    )}
+                </div>
             </header>
 
             <div className="observatory-views" aria-label="Observatory view" role="group">
@@ -147,7 +167,7 @@ export function ObservatoryPage() {
 
                     <form
                         className="observatory-filters"
-                        key={`${filters.view}-${releaseYear}`}
+                        key={`${filters.view}-${releaseYear}-${sortByDaily}`}
                         onSubmit={applyFilters}
                         onInput={(event) => {
                             event.currentTarget.querySelector<HTMLInputElement>("[name=end]")
@@ -180,11 +200,33 @@ export function ObservatoryPage() {
                                 ))}
                             </select>
                         </label>
+                        {!history && (
+                            <label>
+                                Sort rankings by
+                                <select name="sort_by" defaultValue={sortByDaily ? "daily" : "cumulative"}>
+                                    <option value="cumulative">Cumulative streams</option>
+                                    <option value="daily">Daily streams</option>
+                                </select>
+                            </label>
+                        )}
                         <button type="submit">Apply filters</button>
                     </form>
                 </aside>
 
                 <div className="observatory-report">
+                    {!!selected.length && (
+                        <label className="observatory-song-limit">
+                            Songs per artist
+                            <select value={songLimit} onChange={(event) => {
+                                const limit = songLimits.find((option) => option === event.target.value);
+                                if (limit) setSongLimit(limit);
+                            }}>
+                                {songLimits.map((limit) => (
+                                    <option key={limit} value={limit}>{limit === "all" ? "All" : limit}</option>
+                                ))}
+                            </select>
+                        </label>
+                    )}
                     {comparisonState.status === "ready" && <p className="observatory-coverage">
                         {fictional && history
                                 ? `Fictional song streams for ${pastYear}. Monthly totals use the selected days. Gaps mark months without observations.`
@@ -231,18 +273,10 @@ export function ObservatoryPage() {
                             <button type="button" onClick={() => setRetry((current) => current + 1)}>Retry</button>
                         </div>
                     )}
-                    {results.some(({ release_reconnect }) => release_reconnect) && (
-                        <p role="status" className="observatory-coverage">
-                            Reconnect Spotify in the Listening Room to continue checking release dates.
-                        </p>
-                    )}
                     {history && comparisonState.status === "ready" && results.length === 0 && (
                         <p role="status" className="observatory-panel">
                             Search for an artist with stream history in this view.
                         </p>
-                    )}
-                    {(indexing || (!history && (!!releaseYear || !!releaseRetryAt))) && (
-                        <ObservatoryReleaseProgress artists={results} indexing={indexing} fictional={fictional} />
                     )}
                     {comparisonState.status === "ready" && noReleaseMatches && !indexing && (
                         <section className="observatory-panel observatory-report-placeholder">
@@ -259,7 +293,9 @@ export function ObservatoryPage() {
                                     {artist.name} · {undated_tracks} {undated_tracks === 1 ? "track" : "tracks"} without a verified date
                                 </p>
                             ))}
-                            <button type="button" onClick={() => setFilters({ view: "snapshot", releaseYear: "" })}>
+                            <button type="button" onClick={() => setFilters({
+                                view: "snapshot", releaseYear: "", sortBy: sortByDaily ? "daily" : "cumulative",
+                            })}>
                                 Show all releases
                             </button>
                         </section>
@@ -267,8 +303,10 @@ export function ObservatoryPage() {
                     {comparisonState.status === "ready" && !noReleaseMatches && (
                         <>
                             {results.length === 1 && <h2 className="observatory-report-artist">{results[0].artist.name}</h2>}
-                            <ObservatoryMetrics artists={results} chart={false} />
-                            {history && <ObservatoryTrend artists={results} chart={false} fictional={fictional} />}
+                            <ObservatoryMetrics artists={results} chart={false} history={history} />
+                            {(history || fictional) && (
+                                <ObservatoryTrend artists={results} chart={false} fictional={fictional} />
+                            )}
                             <ObservatoryRankings
                                 artists={results}
                                 chart={false}
@@ -276,9 +314,12 @@ export function ObservatoryPage() {
                                 fictional={fictional}
                                 releaseYear={releaseYear}
                                 credits={songCredits}
+                                sortByDaily={sortByDaily}
                             />
                             {!history && !releaseYear && (
-                                <ObservatoryVisuals artists={results} chart={false} credits={songCredits} />
+                                <ObservatoryVisuals
+                                    artists={results} chart={false} credits={songCredits} sortByDaily={sortByDaily}
+                                />
                             )}
                         </>
                     )}

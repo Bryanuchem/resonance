@@ -136,6 +136,73 @@
     text-align: start;
 }
 
+.observatory-comparison-label,
+.observatory-heading-tools {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+}
+
+.observatory-comparison-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 0.75rem;
+    margin-top: 0.65rem;
+}
+
+.observatory-comparison-grid h3 {
+    margin: 0;
+    font-size: 0.95rem;
+}
+
+.observatory-song-limit,
+.observatory-spotify-source {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+}
+
+.observatory-song-limit {
+    justify-self: end;
+}
+
+.observatory-spotify-mark {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.3rem 0.5rem;
+    border-radius: 0.4rem;
+    background: #123c30;
+}
+
+.observatory-spotify-mark img {
+    display: block;
+    width: 4.6rem;
+    height: auto;
+}
+
+.observatory-kpi-note {
+    grid-column: 1 / -1;
+}
+
+.observatory-comparison-bars {
+    display: grid;
+    gap: 0.85rem;
+    margin: 1rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.observatory-comparison-label strong {
+    font-variant-numeric: tabular-nums;
+}
+
+.observatory-comparison-bars .observatory-bar {
+    height: 0.8rem;
+    margin-top: 0.3rem;
+}
+
 .observatory-leader-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
@@ -213,9 +280,17 @@
     container-type: inline-size;
 }
 
-.observatory-release-progress {
+.observatory-release-progress:popover-open {
     display: grid;
     gap: 0.65rem;
+    position: fixed;
+    inset: 4.5rem 1rem auto auto;
+    width: min(28rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 5.5rem);
+    overflow: auto;
+    margin: 0;
+    color: inherit;
+    box-shadow: 0 0.8rem 2rem #25374f30;
 }
 
 .observatory-release-progress h2 {
@@ -449,30 +524,12 @@
     justify-self: stretch;
 }
 
-.observatory-kpis dl {
-    margin: 0.55rem 0 0;
-}
-
-.observatory-kpis dl > div + div {
-    margin-top: 0.5rem;
-}
-
-.observatory-kpis dt {
-    color: var(--quiet);
-    font-size: 0.78rem;
-}
-
-.observatory-kpis dd,
 .observatory-single-metric {
-    margin: 0;
+    margin: 0.55rem 0 0;
     font-weight: 700;
     font-size: clamp(0.94rem, 1.4vw, 1.45rem);
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
-}
-
-.observatory-single-metric {
-    margin-top: 0.55rem;
 }
 
 .observatory-index-status {

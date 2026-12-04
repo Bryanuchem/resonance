@@ -2,6 +2,8 @@
 
 The default dashboard compares up to six fictional artists without credentials or outbound provider requests. Search for Morrowfield or Hollow Coast, add both, and apply the 2023 or 2024 release filter. The song and album snapshots are dated November 30, 2026. The fixtures include year-only, year-month, day-precision and unknown song release dates.
 
+The fictional catalogue also shows a monthly stream comparison for the previous calendar year. It uses the same fictional daily rows as Imported stream history and respects the selected artists and applied song release year. Catalogue ranking order does not affect monthly totals. Live catalogue snapshots contain point-in-time figures. Use Imported stream history for a line chart based on a real dated export.
+
 | View | What it measures |
 | --- | --- |
 | Catalogue snapshot | Cumulative song and album counts from their respective snapshot dates. Daily figures describe the snapshot's daily count. |

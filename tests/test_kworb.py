@@ -1,4 +1,5 @@
 import time
+from dataclasses import replace
 from datetime import date
 
 import httpx
@@ -6,6 +7,7 @@ import pytest
 from bs4 import BeautifulSoup
 from fastapi.testclient import TestClient
 
+from app.api import kworb as kworb_api
 from app.main import app
 from app.service import kworb
 from app.service import spotify_releases
@@ -33,9 +35,9 @@ def test_snapshot_release_filter_joins_by_id_and_uses_earliest_verified_date(tmp
         <tr><td><a href="https://open.spotify.com/track/0000000000000000000001">Title (feat. A)</a></td>
         <td>2,000</td><td>3</td></tr>
         <tr><td><a href="https://open.spotify.com/track/0000000000000000000002">Title (feat. A) - Remix</a></td>
-        <td>700</td><td>2</td></tr>
+        <td>700</td><td>999</td></tr>
         <tr><td>* <a href="https://open.spotify.com/track/0000000000000000000003">Another</a></td>
-        <td>300</td><td>1</td></tr></table>
+        <td>300</td><td>4</td></tr></table>
     """, "html.parser")
     (tmp_path / "spotify-release-dates.json").write_text(
         '{"0000000000000000000001": {"single": "2026-01-01", "album": "2027-01-01"},'
@@ -51,6 +53,43 @@ def test_snapshot_release_filter_joins_by_id_and_uses_earliest_verified_date(tmp
     ]
     assert result.undated_tracks == 1
     assert result.streams == 2300
+
+    daily = kworb.snapshot(result.artist, 2026, sort_by="daily", song_limit=1)
+    assert [(row.streams, row.daily) for row in daily.songs] == [(300, 4)]
+    all_songs = kworb.snapshot(result.artist, 2026, sort_by="daily", song_limit=None)
+    assert [row.streams for row in all_songs.songs] == [300, 2000]
+    assert daily.streams == result.streams
+    assert daily.solo_streams is None
+
+
+def test_snapshot_reads_solo_streams_from_the_summary(monkeypatch):
+    sample = BeautifulSoup("""
+        <table><tr><td></td><th>Total</th><th>As lead</th><th>Solo</th><th>As feature (*)</th></tr>
+        <tr><td>Streams</td><td>1000</td><td>750</td><td>400</td><td>250</td></tr></table>
+        <table><tr><th>Song Title</th><th>Streams</th><th>Daily</th></tr></table>
+    """, "html.parser")
+    monkeypatch.setattr(kworb.pages, "load", lambda _: sample)
+
+    result = kworb.snapshot(kworb.KworbArtist(id="artist", name="Artist"), None)
+    assert (result.streams, result.lead_streams, result.solo_streams, result.feature_streams) == (
+        1000, 750, 400, 250,
+    )
+
+
+def test_missing_kworb_credits_use_the_exact_spotify_recording(monkeypatch):
+    track = "116H0KvKr2Zl4RPuVBruDO"
+    monkeypatch.setattr(kworb_api, "settings", replace(kworb_api.settings, observatory_live_providers=True))
+    monkeypatch.setattr(kworb, "song_artists", lambda _: [])
+    monkeypatch.setattr(kworb.spotify_release_index, "retry_at", lambda _: None)
+
+    async def track_metadata(session_id, method, path):
+        assert (session_id, method, path) == ("fixture", "GET", f"/tracks/{track}")
+        return {"artists": [{"name": "Bad Bunny"}, {"name": "Drake"}]}
+
+    monkeypatch.setattr(kworb_api, "music_request", track_metadata)
+    client = TestClient(app, base_url="http://localhost", cookies={kworb_api.SESSION_COOKIE: "fixture"})
+    response = client.get("/api/observatory/kworb/song-artists", params={"track": track})
+    assert response.json() == ["Bad Bunny", "Drake"]
 
 
 def test_snapshot_and_chart_reject_filters_for_other_metrics():
@@ -77,6 +116,18 @@ def test_fictional_catalogue_comparisons_need_no_provider(monkeypatch):
     assert [song["release_date"] for song in filtered["songs"]] == ["2024-06", "2024-10-15"]
     assert filtered["undated_tracks"] == 1
     assert filtered["albums"] == []
+    assert len(response["artists"][0]["trend"]) == 12
+    assert len(response["artists"][1]["trend"]) == 11
+    assert 0 < filtered["trend"][0]["streams"] < response["artists"][0]["trend"][0]["streams"]
+
+    ranked = client.get(endpoint, params=[
+        *params[:2], ("release_year", 2024), ("sort_by", "daily"),
+    ]).json()["artists"]
+    assert len(ranked) == 2
+    assert ranked[0]["trend"] == filtered["trend"]
+    for result in ranked:
+        assert [song["release_date"] for song in result["songs"]] == ["2024-10-15", "2024-06"]
+        assert result["songs"][0]["daily"] > result["songs"][1]["daily"]
 
 
 def test_corrupt_release_cache_and_invalid_dates_are_ignored(tmp_path):

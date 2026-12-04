@@ -8,10 +8,17 @@ function parseArtistNames(credit: string) {
 }
 
 export function displaySong(song: RankedStream, credits: SongCredits) {
-    const title = song.title.replace(/^\*\s*/, "");
+    const title = song.title
+        .replace(/^\*\s*/, "")
+        .replace(/\s+\(with\s+[^()]+\)/gi, "")
+        .replace(/\s+(?:[-–—]\s*Bonus Track|\(Bonus Track\))\s*$/i, "")
+        .replace(/\s+(?:[-–—]\s+)?Remix\s*$/i, " (Remix)");
     const feature = title.match(/\s+\((?:([^()]+?)\s+)?(?:feat|ft)\.?\s+([^()]+)\)/i);
     const artists = credits.get(song.id) ?? [];
-    if (feature && artists.length) {
+    if (feature) {
+        const suffix = title.slice((feature.index ?? 0) + feature[0].length);
+        const soundtrackSuffix = feature[1] && /^\s*-\s*Spider-Verse Remix\s*\(Spider-Man:/i.test(suffix);
+        const cleanTitle = `${title.slice(0, feature.index)}${soundtrackSuffix ? "" : suffix}`.trim();
         const featured = parseArtistNames(feature[2]);
         const guests = artists.filter((name) => featured.includes(name.toLowerCase()));
         const leads = artists.filter((name) => !featured.includes(name.toLowerCase()));
@@ -20,23 +27,25 @@ export function displaySong(song: RankedStream, credits: SongCredits) {
             leads.length === inlineLeads.length && leads.every((name) => inlineLeads.includes(name.toLowerCase()))
         );
         if (leads.length && guests.length === featured.length && inlineMatches) {
-            const suffix = title.slice((feature.index ?? 0) + feature[0].length);
-            const soundtrackSuffix = inlineLeads && /^\s*-\s*Spider-Verse Remix\s*\(Spider-Man:/i.test(suffix);
             return {
-                title: `${title.slice(0, feature.index)}${soundtrackSuffix ? "" : suffix}`.trim(),
+                title: cleanTitle,
                 artists: `${joinArtists(leads)} ft ${joinArtists(guests)}`,
             };
         }
+        return { title: cleanTitle, artists: joinArtists(artists) };
     }
     return { title, artists: joinArtists(artists) };
 }
 
-export function ObservatorySong({ song, credits }: { song: RankedStream; credits: SongCredits }) {
+export function ObservatorySong({ song, credits }: {
+    song: RankedStream;
+    credits: SongCredits;
+}) {
     const display = displaySong(song, credits);
     return (
-        <span className="observatory-song">
+        <span className="observatory-song" data-observatory-song-id={song.id}>
             <span>{display.title}</span>
-            {display.artists && <small>{display.artists}</small>}
+            <small>{display.artists || "Artist credits unavailable"}</small>
         </span>
     );
 }

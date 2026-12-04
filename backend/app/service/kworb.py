@@ -32,6 +32,15 @@ ALBUM_LINK = re.compile(rf"/album/({ID_PATTERN})$")
 CHART_ARTIST_LINK = re.compile(rf"/artist/{ID_PATTERN}\.html$")
 SNAPSHOT_DATE = re.compile(r"Last updated:\s*(\d{4}/\d{2}/\d{2})")
 
+# Checked against the exact https://open.spotify.com/track/<id> pages.
+VERIFIED_RECORDING_CREDITS = {
+    "3gWgSgth6vAsW54a9kqINf": ("Bad Bunny", "Drake"),
+    "5beMc2eYiJfKowqq6GIFWV": ("OMAH LAY",),
+    "0ectw8g5yRkC7GNsh6gP4h": ("OMAH LAY",),
+    "2IhARxCm5lBKHgQvGw8RPo": ("OMAH LAY", "Justin Bieber"),
+    "7MzPNlEPwAir9GXwhZsHSH": ("OMAH LAY",),
+}
+
 
 class KworbUnavailable(ValueError):
     pass
@@ -114,9 +123,35 @@ def artist_index():
     return index
 
 
+def catalogue_artist(identifier):
+    if not re.fullmatch(ID_PATTERN, identifier):
+        return None
+    document = pages.load(f"artist/{identifier}_songs.html")
+    if not document.title or find_table(document, "Song Title") is None:
+        return None
+    name, suffix, _ = text(document.title).partition(" - Spotify Top Songs")
+    return KworbArtist(id=identifier, name=name) if suffix and name else None
+
+
+def artist_slug(name):
+    return re.sub(r"[^a-z0-9]", "", name.casefold())
+
+
 def search_artists(term):
     query = term.casefold().strip()
     matches = [artist for artist in artist_index().values() if query in artist.name.casefold()]
+    slug = artist_slug(query)
+    if slug and not any(artist_slug(artist.name) == slug for artist in matches):
+        # The cross-platform artist page can link catalogues omitted by the ranking.
+        directory = pages.load(f"https://kworb.net/itunes/artist/{slug}.html")
+        for link in directory.select("a[href]"):
+            match = ARTIST_LINK.fullmatch(urlsplit(link["href"]).path)
+            if not match or text(link).casefold() != "spotify stats":
+                continue
+            artist = catalogue_artist(match[1])
+            if artist and artist_slug(artist.name) == slug and artist not in matches:
+                matches.append(artist)
+            break
     return sorted(matches, key=lambda artist: (
         not artist.name.casefold().startswith(query), artist.name.casefold(), artist.id,
     ))[:20]
@@ -162,6 +197,8 @@ def published_artists(document):
 
 @lru_cache(maxsize=1024)
 def song_artists(identifier):
+    if identifier in VERIFIED_RECORDING_CREDITS:
+        return list(VERIFIED_RECORDING_CREDITS[identifier])
     return published_artists(pages.load(f"track/{identifier}.html"))
 
 
@@ -179,10 +216,18 @@ def chart_catalogue_titles(artist):
     return {song.id: song.title for song in songs}, unambiguous
 
 
-def snapshot(artist, release_year, *, index_releases=False, token=None):
+def rank_by_daily_streams(entries):
+    return sorted(entries, key=lambda row: (
+        row.daily is None, -(row.daily or 0), -row.streams, row.title, row.id,
+    ))
+
+
+def snapshot(
+    artist, release_year, *, index_releases=False, token=None, sort_by="cumulative", song_limit=RESULT_LIMIT,
+):
     songs_document = pages.load(f"artist/{artist.id}_songs.html")
     songs = snapshot_ranks(songs_document, "Song Title", TRACK_LINK)
-    daily = total = lead = feature = None
+    daily = total = lead = solo = feature = None
     albums = []
     albums_as_of = None
     undated_tracks = None
@@ -215,26 +260,36 @@ def snapshot(artist, release_year, *, index_releases=False, token=None):
             feature = sum(song.streams for song in songs if song.title.startswith("*"))
             total = lead + feature
     else:
+        summary = required_table(songs_document, "As lead")
         totals = {
             text(cells[0]): number(cells[1])
-            for cells in rows(required_table(songs_document, "As lead")) if len(cells) > 1
+            for cells in rows(summary) if len(cells) > 1
         }
         total, daily = totals.get("Streams"), totals.get("Daily")
         stream_row = next(
-            (cells for cells in rows(required_table(songs_document, "As lead"))
+            (cells for cells in rows(summary)
              if len(cells) >= 5 and text(cells[0]) == "Streams"),
             None,
         )
         if stream_row:
             lead, feature = number(stream_row[2]), number(stream_row[4])
+            headers = [text(cell) for cell in summary.find("tr").find_all(["th", "td"])]
+            if "Solo" in headers:
+                solo_column = headers.index("Solo")
+                if solo_column < len(stream_row):
+                    solo = number(stream_row[solo_column])
         albums_document = pages.load(f"artist/{artist.id}_albums.html")
         if find_table(albums_document, "Album Title") is not None:
             albums = snapshot_ranks(albums_document, "Album Title", ALBUM_LINK)
             albums_as_of = snapshot_date(albums_document)
 
+    if sort_by == "daily":
+        songs = rank_by_daily_streams(songs)
+        albums = rank_by_daily_streams(albums)
+
     return KworbPerformance(
         artist=artist, streams=total, daily=daily, songs_as_of=snapshot_date(songs_document),
-        albums_as_of=albums_as_of, songs=songs[:RESULT_LIMIT], albums=albums[:RESULT_LIMIT],
+        albums_as_of=albums_as_of, songs=songs[:song_limit], albums=albums[:RESULT_LIMIT],
         trend=[],
         observed_tracks=len(songs), undated_tracks=undated_tracks,
         release_indexing=bool(release_tracks_pending and release_retry_at is None),
@@ -242,7 +297,7 @@ def snapshot(artist, release_year, *, index_releases=False, token=None):
         release_retry_at=release_retry_at,
         release_cross_editions=bool(token),
         release_reconnect=bool(token and undated_tracks and spotify_release_index.needs_reconnection(token)),
-        lead_streams=lead, feature_streams=feature,
+        lead_streams=lead, solo_streams=solo, feature_streams=feature,
     )
 
 

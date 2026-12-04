@@ -34,14 +34,18 @@ export interface ArtistPerformance {
     release_reconnect?: boolean;
     observed_chart_dates?: number | null;
     lead_streams?: number | null;
+    solo_streams?: number | null;
     feature_streams?: number | null;
     years?: { year: number; streams: number; songs: RankedStream[] }[];
 }
 
 export type ObservatoryFilters =
-    | { view: "snapshot"; releaseYear: string }
+    | { view: "snapshot"; releaseYear: string; sortBy?: "cumulative" | "daily" }
     | { view: "chart"; start: string; end: string; market: string; frequency: string }
     | { view: "history"; start: string; end: string; releaseYear: string };
+
+export const songLimits = ["5", "10", "15", "50", "100", "all"] as const;
+export type SongLimit = typeof songLimits[number];
 
 async function getObservatory<T>(path: string, params: URLSearchParams, signal: AbortSignal) {
     const response = await fetch(`/api/observatory/kworb/${path}?${params}`, { signal, cache: "no-store" });
@@ -62,15 +66,18 @@ export function loadSongArtists(track: string, signal: AbortSignal) {
     return getObservatory<string[]>("song-artists", new URLSearchParams({ track }), signal);
 }
 
-export function loadComparison(
+export async function loadComparison(
     artists: ObservatoryArtist[],
     filters: ObservatoryFilters,
     signal: AbortSignal,
+    songLimit: SongLimit = "10",
 ) {
     const params = new URLSearchParams({ view: filters.view });
+    params.set("song_limit", songLimit);
     artists.forEach((artist) => params.append("artist", artist.id));
     if (filters.view === "snapshot") {
         if (filters.releaseYear) params.set("release_year", filters.releaseYear);
+        if (filters.sortBy === "daily") params.set("sort_by", "daily");
     } else {
         params.set("start", filters.start);
         params.set("end", filters.end);
@@ -81,9 +88,24 @@ export function loadComparison(
             params.set("release_year", filters.releaseYear);
         }
     }
-    return getObservatory<{
+    const comparison = await getObservatory<{
         artists: ArtistPerformance[];
         indexing?: boolean;
         source?: "fictional" | "kworb" | "local";
     }>("comparison", params, signal);
+
+    if (filters.view !== "snapshot" || comparison.source === "fictional") return comparison;
+
+    return {
+        ...comparison,
+        artists: comparison.artists.map((artist) => ({
+            ...artist,
+            albums: artist.albums.map((album) => ({
+                ...album,
+                title: album.title
+                    .replace(/^\^\s+/, "")
+                    .replace(/[[(]Remixes(\s+#\d+)?[\])]/gi, "[Remix$1]"),
+            })),
+        })),
+    };
 }

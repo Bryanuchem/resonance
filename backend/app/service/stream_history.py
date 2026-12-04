@@ -45,7 +45,7 @@ def has_history_file() -> bool:
     return HISTORY_FILE.is_file()
 
 
-def historical_streams(artists, start, end, release_year, *, rows=None):
+def historical_streams(artists, start, end, release_year, *, rows=None, song_limit=10):
     if rows is None:
         if not has_history_file():
             return None
@@ -65,9 +65,10 @@ def historical_streams(artists, start, end, release_year, *, rows=None):
             months[artist][day.replace(day=1)] += count
 
     def ranks(artist, kind):
+        limit = song_limit if kind == "song" else 10
         return [
             KworbRank(id=identifier, title=names[artist, kind, identifier], streams=streams)
-            for identifier, streams in counts[artist][kind].most_common(10)
+            for identifier, streams in counts[artist][kind].most_common(limit)
         ]
 
     return [
