@@ -9,7 +9,7 @@ export function SavedTrackButton({ uri, knownSaved, onSavedChange }: {
 }) {
     const [remoteSaved, setRemoteSaved] = useState<boolean | null>(null);
     const [pending, setPending] = useState<boolean | null>(null);
-    const [notice, setNotice] = useState("");
+    const [notice, setNotice] = useState<{ message: string; error?: boolean } | null>(null);
     const path = `/music/saved?uri=${encodeURIComponent(uri)}`;
     const saved = knownSaved ?? remoteSaved;
     const label = saved ? "Remove from Liked tracks" : "Save to Liked tracks";
@@ -25,7 +25,7 @@ export function SavedTrackButton({ uri, knownSaved, onSavedChange }: {
             })
             .catch(() => {
                 if (!controller.signal.aborted) {
-                    setNotice("Spotify did not provide the saved state for this track.");
+                    setNotice({ message: "Spotify did not provide the saved state for this track.", error: true });
                 }
             });
 
@@ -39,31 +39,33 @@ export function SavedTrackButton({ uri, knownSaved, onSavedChange }: {
 
         const next = !saved;
         setPending(next);
-        setNotice("");
+        setNotice(null);
         try {
             await setTrackSaved(uri, next);
             onSavedChange(uri, next);
-            setNotice(next ? "Saved to Liked tracks." : "Removed from Liked tracks.");
+            setNotice({ message: next ? "Saved to Liked tracks." : "Removed from Liked tracks." });
         } catch (error) {
-            setNotice(error instanceof Error ? error.message : "Could not update your library.");
+            setNotice({
+                message: error instanceof Error ? error.message : "Could not update your library.",
+                error: true,
+            });
         } finally {
             setPending(null);
         }
     }
 
     return (
-        <div className="room-notice">
+        <div className="saved-track-control">
             {saved !== null && (
                 <button
                     type="button"
-                    className="connection-action saved-track-button"
                     aria-label={label}
                     aria-pressed={saved}
                     title={label}
                     disabled={pending !== null}
                     onClick={toggle}
                 >
-                    <svg viewBox="0 0 24 24" aria-hidden="true" fill={saved ? "currentColor" : "none"}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true" className="saved-track-icon">
                         <path
                             d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8l8.8 8.8 8.8-8.8a5.5 5.5 0 0 0 0-7.8Z"
                             stroke="currentColor"
@@ -73,9 +75,9 @@ export function SavedTrackButton({ uri, knownSaved, onSavedChange }: {
                     </svg>
                 </button>
             )}
-            {(notice || pending !== null) && (
-                <p role="status">{pending === null ? notice : pending ? "Saving track…" : "Removing track…"}</p>
-            )}
+            <span role="status" className={notice?.error ? "saved-track-error" : "player-sr-only"}>
+                {pending === null ? notice?.message : pending ? "Saving track…" : "Removing track…"}
+            </span>
         </div>
     );
 }

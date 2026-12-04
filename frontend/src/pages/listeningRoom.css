@@ -203,23 +203,6 @@
     outline-offset: 0.2rem;
 }
 
-.saved-track-button {
-    display: inline-grid;
-    place-items: center;
-    inline-size: 2.5rem;
-    block-size: 2.5rem;
-    padding: 0;
-}
-
-.saved-track-button[aria-pressed="true"] {
-    color: var(--accent);
-}
-
-.saved-track-button svg {
-    inline-size: 1.2rem;
-    block-size: 1.2rem;
-}
-
 .spotify-brand {
     display: inline-flex;
     align-items: center;

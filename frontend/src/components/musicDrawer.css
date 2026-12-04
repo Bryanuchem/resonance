@@ -40,8 +40,7 @@
 
 .music-tabs,
 .music-search,
-.music-item-actions,
-.playback-options {
+.music-item-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -116,9 +115,7 @@
 
 .music-drawer-body button,
 .music-drawer-body input,
-.music-drawer-body select,
-.playback-options button,
-.playback-options select {
+.music-drawer-body select {
     padding: 0.4rem 0.55rem;
     border: 1px solid var(--line);
     border-radius: 0.4rem;
@@ -127,33 +124,9 @@
     font: inherit;
 }
 
-.music-tabs button[aria-pressed="true"],
-.playback-options button[aria-pressed="true"] {
+.music-tabs button[aria-pressed="true"] {
     color: #221b20;
     background: var(--accent);
-}
-
-.playback-options {
-    justify-content: center;
-    padding: 0.2rem 0;
-    font-size: 0.8rem;
-}
-
-.playback-options button {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    border-radius: 1rem;
-}
-
-.playback-options button span {
-    font-size: 1rem;
-    line-height: 1;
-}
-
-.playback-options button small {
-    padding-inline: 0.25rem;
-    font-size: 0.68rem;
 }
 
 @media (max-width: 31rem) {

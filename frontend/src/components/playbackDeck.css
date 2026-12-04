@@ -1,4 +1,5 @@
 .playback-deck {
+    container: playback-deck / inline-size;
     display: grid;
     gap: 0.45rem;
     width: min(100%, 29rem);
@@ -7,23 +8,30 @@
     border-top: 1px solid #98849435;
 }
 
-.playback-deck-actions,
+.playback-options,
 .playback-controls {
     display: flex;
     align-items: center;
 }
 
 .playback-deck-actions {
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 0.4rem 0.7rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.playback-options {
+    grid-area: 1 / 1;
 }
 
 .playback-controls {
+    grid-area: 1 / 2;
     gap: 0.3rem;
 }
 
 .playback-controls button,
+.playback-options button,
 .cover-trigger {
     display: inline-grid;
     place-items: center;
@@ -38,6 +46,7 @@
 }
 
 .playback-controls button:hover:not(:disabled),
+.playback-options button:hover:not(:disabled),
 .cover-trigger:hover {
     background: #ffffff18;
 }
@@ -53,8 +62,49 @@
     background: #ffffff;
 }
 
-.playback-controls button:disabled {
+.playback-options button[aria-pressed="true"] {
+    color: var(--accent);
+    background: #ffffff18;
+}
+
+.playback-options svg {
+    width: 1.1rem;
+    height: 1.1rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.65;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.playback-controls button:disabled,
+.playback-options button:disabled {
     cursor: default;
+}
+
+.playback-options button:disabled {
+    opacity: 0.55;
+}
+
+.saved-track-control {
+    position: relative;
+}
+
+.playback-options button[aria-pressed="true"] .saved-track-icon {
+    fill: currentColor;
+}
+
+.saved-track-error {
+    position: absolute;
+    z-index: 1;
+    inset-block-end: calc(100% + 0.25rem);
+    inset-inline-start: 0;
+    width: 10rem;
+    padding: 0.45rem;
+    border-radius: 0.4rem;
+    background: #29232b;
+    color: #f6f2ed;
+    font-size: 0.75rem;
 }
 
 .playback-range {
@@ -70,9 +120,14 @@
 }
 
 .playback-range--volume {
+    grid-area: 1 / 3;
     grid-template-columns: 0.95rem minmax(2.5rem, 4.7rem) 2rem;
     gap: 0.42rem;
     margin-inline-start: auto;
+}
+
+.playback-deck-actions:not(:has(.playback-controls)) .playback-range--volume {
+    grid-column: 2 / -1;
 }
 
 .range-time {
@@ -227,9 +282,15 @@
     margin-inline: auto;
 }
 
-@media (max-width: 28rem) {
-    .playback-deck-actions {
-        gap: 0.4rem;
+@container playback-deck (width < 23rem) {
+    .playback-deck-actions:has(.playback-controls) .playback-range--volume {
+        grid-area: 2 / 2 / 3 / -1;
+        justify-self: end;
+    }
+
+    .playback-deck-actions:has(.playback-controls) .playback-options {
+        grid-area: 2 / 1 / 3 / 3;
+        justify-self: start;
     }
 
     .playback-range--volume {

@@ -123,7 +123,16 @@ export function ListeningRoomPage() {
                     playback={playback}
                     disabled={controlsDisabled || !canControl}
                     onCommand={controls.run}
-                />
+                >
+                    {spotify.connection?.can_use_library && track?.uri?.startsWith("spotify:track:") && (
+                        <SavedTrackButton
+                            key={track.uri}
+                            uri={track.uri}
+                            knownSaved={libraryChanges.get(track.uri)}
+                            onSavedChange={updateLibrary}
+                        />
+                    )}
+                </PlaybackOptions>
             )}
             onSeek={mode === "demo"
                 ? setDemoPosition
@@ -217,14 +226,6 @@ export function ListeningRoomPage() {
                         )}
                         {playback?.device?.is_restricted && (
                             <p className="room-notice">This Spotify device does not accept remote controls.</p>
-                        )}
-                        {spotify.connection?.can_use_library && track?.uri?.startsWith("spotify:track:") && (
-                            <SavedTrackButton
-                                key={track.uri}
-                                uri={track.uri}
-                                knownSaved={libraryChanges.get(track.uri)}
-                                onSavedChange={updateLibrary}
-                            />
                         )}
                     </>
                 )}

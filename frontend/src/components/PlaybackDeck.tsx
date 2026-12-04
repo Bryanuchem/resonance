@@ -41,7 +41,7 @@ export function PlaybackDeck({
     const volume = playback?.volume_percent ?? null;
     const hasTimeline = duration !== null && duration > 0 && position !== null;
 
-    if (!hasTimeline && volume === null && !children) {
+    if (!hasTimeline && volume === null && !children && !options) {
         return null;
     }
 
@@ -60,9 +60,9 @@ export function PlaybackDeck({
                     onCommit={(seconds) => onSeek(Math.min(duration - 1, seconds * 1000))}
                 />
             )}
-            {options}
-            {(children || volume !== null) && (
+            {(options || children || volume !== null) && (
                 <div className="playback-deck-actions">
+                    {options}
                     {children}
                     {volume !== null && (
                         <PlaybackRange

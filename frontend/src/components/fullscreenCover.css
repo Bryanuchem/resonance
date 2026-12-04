@@ -73,21 +73,8 @@ body:has(.cover-dialog[open]) {
     background: #19151dea;
 }
 
-.cover-controls .playback-deck-actions {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    gap: 0.6rem;
-}
-
 .cover-controls .playback-controls {
-    grid-column: 2;
     gap: 0.95rem;
-}
-
-.cover-controls .playback-range--volume {
-    grid-column: 3;
-    grid-row: 1;
-    min-width: 0;
 }
 
 .cover-stage[data-show-controls="true"] .cover-controls,
