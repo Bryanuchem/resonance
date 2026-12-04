@@ -52,19 +52,21 @@ def parse_listen(row):
     return key, listen
 
 
+def history_members(archive):
+    return [
+        item for item in archive.infolist()
+        if PurePosixPath(item.filename).name.lower().startswith("streaming_history_audio_")
+        and item.filename.lower().endswith(".json")
+        and not item.is_dir()
+    ]
+
+
 def read_history_archive(source):
     records = []
     rejected = 0
     try:
         with ZipFile(source) as archive:
-            entries = [
-                item for item in archive.infolist()
-                if PurePosixPath(item.filename).name.lower().startswith(
-                    "streaming_history_audio_",
-                )
-                and item.filename.lower().endswith(".json")
-                and not item.is_dir()
-            ]
+            entries = history_members(archive)
             if not entries:
                 raise HistoryArchiveError("No extended streaming history audio files found.")
             if (

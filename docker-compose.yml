@@ -6,6 +6,7 @@ services:
             SPOTIFY_REDIRECT_URI: "${SPOTIFY_REDIRECT_URI:-http://127.0.0.1:8000/api/auth/spotify/callback}"
             RESONANCE_FRONTEND_ORIGIN: "${RESONANCE_FRONTEND_ORIGIN:-http://127.0.0.1:5173}"
             RESONANCE_HISTORY_INBOX: /history/imports
+            RESONANCE_HISTORY_DOWNLOADS: ""
             RESONANCE_HISTORY_DATABASE: /history/data/time-capsule.sqlite3
             RESONANCE_OBSERVATORY_DATASET: /history/data/observatory.parquet
             RESONANCE_OBSERVATORY_DATA_DIR: /history/data

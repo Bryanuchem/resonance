@@ -7,6 +7,9 @@ from dotenv import load_dotenv
 
 project_root = Path(__file__).resolve().parents[3]
 load_dotenv(project_root / ".env")
+history_downloads_dir = os.getenv(
+    "RESONANCE_HISTORY_DOWNLOADS", str(Path.home() / "Downloads"),
+).strip()
 
 
 @dataclass(frozen=True)
@@ -29,6 +32,9 @@ class Settings:
         "RESONANCE_HISTORY_DATABASE", str(project_root / "data" / "time-capsule.sqlite3"),
     ))
     history_import_hour: int = int(os.getenv("RESONANCE_HISTORY_IMPORT_HOUR", "4"))
+    history_downloads: Path | None = (
+        Path(history_downloads_dir).expanduser() if history_downloads_dir else None
+    )
 
     history_import_timezone: str = os.getenv("RESONANCE_HISTORY_IMPORT_TIMEZONE", "")
 

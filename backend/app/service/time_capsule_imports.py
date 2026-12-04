@@ -1,19 +1,43 @@
 from hashlib import file_digest
 from pathlib import Path
+from zipfile import BadZipFile, ZipFile
 
 from app.database.time_capsule import history_database
 from app.schema.time_capsule import ImportReport
-from app.service.spotify_history import HistoryArchiveError, read_history_archive
+from app.service.spotify_history import HistoryArchiveError, history_members, read_history_archive
 
 
 class ReviewUnavailable(ValueError):
     pass
 
 
-def scan_inbox(inbox: Path, database: Path, approve: str | None = None):
-    inbox.mkdir(parents=True, exist_ok=True)
+def downloaded_archives(downloads: Path):
+    for path in sorted(downloads.glob("*")):
+        if path.suffix.lower() != ".zip" or not path.is_file() or path.is_symlink():
+            continue
+        try:
+            with ZipFile(path) as archive:
+                if history_members(archive):
+                    yield path
+        except (OSError, BadZipFile):
+            # Ignore unrelated archives and retry downloads that are still being written.
+            continue
+
+
+def scan_inbox(
+    inbox: Path | None,
+    database: Path,
+    approve: str | None = None,
+    downloads: Path | None = None,
+):
+    paths = []
+    if inbox is not None:
+        inbox.mkdir(parents=True, exist_ok=True)
+        paths.extend(sorted(inbox.glob("*")))
+    if downloads is not None and downloads != inbox:
+        paths.extend(downloaded_archives(downloads))
     with history_database(database) as connection:
-        for path in sorted(inbox.glob("*")):
+        for path in paths:
             if path.suffix.lower() != ".zip" or not path.is_file() or path.is_symlink():
                 continue
 
@@ -43,7 +67,7 @@ def scan_inbox(inbox: Path, database: Path, approve: str | None = None):
                 # A file may be locked or moved while being delivered. The next scan retries it.
                 continue
     if approve:
-        raise ReviewUnavailable("The original archive is no longer in the inbox.")
+        raise ReviewUnavailable("The original archive is no longer in the inbox or Downloads.")
 
 
 def import_archive(connection, source, identifier, filename, approve):

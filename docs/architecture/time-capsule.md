@@ -5,8 +5,10 @@ Time Capsule reads a user-supplied Spotify Extended Streaming History ZIP. It op
 ## Import an export
 
 1. Request **Extended Streaming History** from [Spotify Account Privacy](https://www.spotify.com/account/privacy/).
-2. When Spotify makes the export available, download the ZIP. Finish the download before moving the file to `imports/time-capsule/` in the Resonance checkout.
-3. Open **Time Capsule** and scan the inbox. Clean batches are imported automatically. Batches with invalid music records stay out of the timeline until you choose to import the valid rows. If the archive itself fails validation, replace it with a corrected ZIP and scan again.
+2. When Spotify makes the export available, download the ZIP to Downloads. The native backend checks Downloads on startup and every minute while it runs. For Docker, place the completed ZIP in `imports/time-capsule/` in the Resonance checkout.
+3. Open **Time Capsule** to see the imported history. Use **Scan inbox** to check immediately. Clean batches are imported automatically. Batches with invalid music records stay out of the timeline until you choose to import the valid rows. Keep the original ZIP in place until review is finished.
+
+Downloads scanning reads ZIPs in place and recognizes Spotify exports by their extended history audio files. It skips unrelated archives and partial downloads. Set `RESONANCE_HISTORY_DOWNLOADS` to a custom folder if your browser uses one, or set it to an empty value to disable Downloads scanning.
 
 The API also checks the inbox on startup and every day at 04:00 while it is running. Set `RESONANCE_HISTORY_IMPORT_HOUR` and optionally `RESONANCE_HISTORY_IMPORT_TIMEZONE` (for example, `Africa/Lagos`) in `.env`. The native process defaults to the machine timezone and Docker defaults to UTC. The browser uses its own local timezone to display anniversaries and filter listening dates.
 

@@ -9,6 +9,7 @@ from app.core.settings import settings
 from app.service.time_capsule_imports import scan_inbox
 
 logger = logging.getLogger(__name__)
+DOWNLOADS_SCAN_INTERVAL = 60
 
 
 def seconds_until_scan(hour, timezone_name):
@@ -36,12 +37,27 @@ async def run_inbox_schedule():
         ))
 
 
+async def watch_downloads():
+    while True:
+        try:
+            await asyncio.to_thread(
+                scan_inbox, None, settings.history_database, downloads=settings.history_downloads,
+            )
+        except (OSError, sqlite3.Error):
+            logger.warning("Time Capsule Downloads scan failed. Retrying in one minute.")
+        await asyncio.sleep(DOWNLOADS_SCAN_INTERVAL)
+
+
 @asynccontextmanager
 async def lifespan(app):
-    task = asyncio.create_task(run_inbox_schedule())
+    tasks = [asyncio.create_task(run_inbox_schedule())]
+    if settings.history_downloads is not None:
+        tasks.append(asyncio.create_task(watch_downloads()))
     try:
         yield
     finally:
-        task.cancel()
-        with suppress(asyncio.CancelledError):
-            await task
+        for task in tasks:
+            task.cancel()
+        for task in tasks:
+            with suppress(asyncio.CancelledError):
+                await task

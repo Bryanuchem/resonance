@@ -44,7 +44,10 @@ def scan(
         raise HTTPException(403, "Import action header is required.")
 
     try:
-        scan_inbox(settings.history_inbox, settings.history_database, approve=review)
+        scan_inbox(
+            settings.history_inbox, settings.history_database,
+            approve=review, downloads=settings.history_downloads,
+        )
     except ReviewUnavailable as error:
         raise HTTPException(404, str(error)) from error
     return Response(status_code=204)

@@ -35,8 +35,8 @@ export function CapsuleInbox({
             <div className="capsule-inbox-body">
                 <p>
                     Request <a href="https://www.spotify.com/account/privacy/">Extended Streaming History</a>
-                    {" "}from Spotify. Place the downloaded ZIP in your local Time Capsule inbox
-                    {" "}(by default <code>imports/time-capsule</code>).
+                    {" "}from Spotify. The local backend checks Downloads automatically.
+                    For Docker, place the ZIP in <code>imports/time-capsule</code>.
                 </p>
                 <button type="button" disabled={busy} onClick={() => void scan()}>
                     {busy ? "Checking inbox…" : "Scan inbox"}
