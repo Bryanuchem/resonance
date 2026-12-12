@@ -3,6 +3,14 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
     plugins: [react()],
+    build: {
+        rollupOptions: {
+            input: {
+                main: "index.html",
+                arcade: "standalone.html",
+            },
+        },
+    },
     server: {
         proxy: {
             "/api": process.env.RESONANCE_API_TARGET ?? "http://127.0.0.1:8000",

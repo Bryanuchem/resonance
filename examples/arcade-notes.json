@@ -1,0 +1,24 @@
+[
+    {
+        "file": "Juniper Lab - Satellites.wav",
+        "artist": "Juniper Lab",
+        "title": "Satellites",
+        "year": 2020,
+        "genre": "Afrobeats",
+        "favourite": true,
+        "plays": 28,
+        "discovered": "2021-04-03",
+        "lastPlayed": "2024-09-12"
+    },
+    {
+        "file": "Coastal Room - Night Bus.mp3",
+        "artist": "Coastal Room",
+        "title": "Night Bus",
+        "year": 2020,
+        "genre": "Afrobeats",
+        "favourite": false,
+        "plays": 9,
+        "discovered": "2022-03-01",
+        "lastPlayed": "2024-11-10"
+    }
+]

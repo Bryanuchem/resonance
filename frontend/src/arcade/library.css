@@ -1,0 +1,68 @@
+.arcade-library {
+    grid-column: 1 / -1;
+    min-width: 0;
+    font-size: 0.92rem;
+    border-block: 1px solid #ffffff25;
+    padding-block: 1rem;
+}
+
+.arcade-library p,
+.arcade-library span {
+    opacity: 0.83;
+    line-height: 1.5;
+}
+
+.arcade-library summary {
+    cursor: pointer;
+    width: fit-content;
+}
+
+.arcade-library summary + div {
+    margin-block: 1rem;
+}
+
+.arcade-library .arcade-pool-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem 1rem;
+    align-items: center;
+    margin-block: 0.85rem;
+}
+
+.arcade-library input[hidden] {
+    display: none;
+}
+
+.arcade-library input[type="date"] {
+    max-width: 100%;
+    min-width: 0;
+}
+
+.arcade-library label {
+    display: grid;
+    gap: 0.3rem;
+    min-width: 0;
+}
+
+.arcade-library ul {
+    display: grid;
+    gap: 0.4rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
+    max-height: 16rem;
+    padding: 0.25rem;
+    margin: 0;
+    overflow: auto;
+    list-style: none;
+}
+
+.arcade-library li {
+    display: grid;
+    gap: 0.4rem;
+    overflow-wrap: anywhere;
+    align-content: start;
+}
+
+.arcade-library li span {
+    text-align: center;
+    font-size: 0.85rem;
+}

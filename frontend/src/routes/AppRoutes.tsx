@@ -34,7 +34,12 @@ const pages = [
             default: (await import("../pages/MusicUniversePage")).MusicUniversePage,
         })),
     },
-    { ...arcade, Page: () => <RoomPreviewPage {...arcade} /> },
+    {
+        ...arcade,
+        Page: lazy(async () => ({
+            default: (await import("../pages/ArcadePage")).ArcadePage,
+        })),
+    },
 ];
 
 export function AppRoutes() {
@@ -43,6 +48,7 @@ export function AppRoutes() {
 
     return (
         <RoomShell currentPath={path}>
+            <title>{(room?.name ?? "Room not found") + " · Resonance"}</title>
             {room ? (
                 <Suspense fallback={<p className="room-content" role="status">Loading {room.name}…</p>}>
                     <room.Page />
