@@ -17,6 +17,10 @@ export function confirmsPlaybackChange(
             return playback.status === "paused";
         case "volume":
             return playback.volume_percent === action.percent;
+        case "shuffle":
+            return playback.shuffle === action.state;
+        case "repeat":
+            return playback.repeat === action.state;
         case "seek": {
             const elapsed = playback.status === "playing" ? observedAt - issuedAt : 0;
             const expected = action.positionMs + elapsed;

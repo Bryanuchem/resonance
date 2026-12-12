@@ -112,6 +112,7 @@ export function FullscreenCover({
                     ref={stage}
                     onPointerMove={revealControls}
                     onPointerDown={revealControls}
+                    onKeyDown={revealControls}
                     data-show-controls={showControls ? "true" : undefined}
                 >
                     {open && <AlbumArtwork url={url} demo={demo} />}

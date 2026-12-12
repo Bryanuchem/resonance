@@ -24,16 +24,11 @@ const sources = [
 ] as const;
 type DrawerSource = MusicSource | "queue" | "devices";
 
-const demoChoices: Track[] = [
-    { title: "After the Rain", artist: "The Lantern Hours", album: "Blue Windows", artwork_url: null, spotify_url: null },
-    { title: "Night Ferry", artist: "Morrowfield", album: "Tidal Maps", artwork_url: null, spotify_url: null },
-    { title: "Open Window", artist: "June Static", album: "Rooms in Colour", artwork_url: null, spotify_url: null },
-];
-
 interface MusicDrawerProps {
     playback: NowPlaying | null;
     connected: boolean;
     demo: boolean;
+    demoChoices: Track[];
     canControl: boolean;
     canUseLibrary: boolean;
     libraryChanges: ReadonlyMap<string, boolean>;
@@ -46,7 +41,7 @@ interface MusicDrawerProps {
 }
 
 export function MusicDrawer({
-    playback, connected, demo, canControl, canUseLibrary, libraryChanges, onSavedChange,
+    playback, connected, demo, demoChoices, canControl, canUseLibrary, libraryChanges, onSavedChange,
     dj, onDjChange, onUpdate, onAdd, onDemoTrack,
 }: MusicDrawerProps) {
     const [open, setOpen] = useState(() => readPreference("resonance.music-drawer") === "open");

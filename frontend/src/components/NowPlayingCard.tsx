@@ -58,6 +58,7 @@ export function NowPlayingCard({
         <section
             className="now-playing"
             aria-label="Now playing"
+            data-demo-album={mode === "demo" ? track.album : undefined}
             data-playing={playback?.status === "playing" ? "true" : undefined}
         >
             <div className="artwork-frame">

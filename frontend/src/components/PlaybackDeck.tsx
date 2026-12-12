@@ -36,7 +36,7 @@ export function PlaybackDeck({
         playback?.progress_ms ?? null,
         duration,
         observedAt,
-        playback?.mode === "spotify" && playback.status === "playing",
+        playback?.status === "playing",
     );
     const volume = playback?.volume_percent ?? null;
     const hasTimeline = duration !== null && duration > 0 && position !== null;

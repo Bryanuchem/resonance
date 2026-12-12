@@ -31,13 +31,17 @@ export function usePlaybackControls(
     positionAt: number,
     onUpdate: (action: PlaybackAction) => void,
 ) {
-    const inFlight = useRef(false);
+    const inFlight = useRef<PendingChange | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [changes, setChanges] = useState<PendingChange[]>([]);
 
     useEffect(() => {
         if (playback?.mode !== "spotify") {
+            // A command finishing after a source switch must not refresh the demo.
+            inFlight.current = null;
+            setBusy(false);
+            setError(null);
             setChanges((current) => current.length ? [] : current);
             return;
         }
@@ -74,7 +78,11 @@ export function usePlaybackControls(
             if (action.type === "volume") {
                 displayed = { ...displayed, volume_percent: action.percent };
             } else if (sameTrack(change.track, displayed.track)) {
-                if (action.type === "seek") {
+                if (action.type === "repeat") {
+                    displayed = { ...displayed, repeat: action.state };
+                } else if (action.type === "shuffle") {
+                    displayed = { ...displayed, shuffle: action.state };
+                } else if (action.type === "seek") {
                     displayed = { ...displayed, progress_ms: action.positionMs };
                     displayedAt = change.issuedAt;
                 } else if ((action.type === "play" || action.type === "pause") && displayed.track) {
@@ -94,7 +102,6 @@ export function usePlaybackControls(
             return false;
         }
 
-        inFlight.current = true;
         setBusy(true);
         setError(null);
 
@@ -105,7 +112,8 @@ export function usePlaybackControls(
             progress + (displayed?.status === "playing" ? Math.max(0, issuedAt - displayedAt) : 0),
         );
         const change = { action, track: displayed?.track ?? null, position, issuedAt };
-        if (action.type !== "next" && action.type !== "previous") {
+        inFlight.current = change;
+        if (action.type !== "next" && action.type !== "previous" && action.type !== "queue") {
             setChanges((current) => [
                 ...current.filter((item) => changeKey(item.action) !== changeKey(action)),
                 change,
@@ -114,19 +122,23 @@ export function usePlaybackControls(
 
         try {
             await sendPlaybackCommand(action);
+            if (inFlight.current !== change) return false;
             const expiresAt = performance.now() + confirmationMs;
             setChanges((current) => current.map((item) =>
                 item === change ? { ...item, expiresAt } : item,
             ));
             return true;
         } catch (error) {
+            if (inFlight.current !== change) return false;
             setChanges((current) => current.filter((item) => item !== change));
             setError(error instanceof Error ? error.message : "Could not contact Spotify.");
             return false;
         } finally {
-            inFlight.current = false;
-            setBusy(false);
-            onUpdate(action);
+            if (inFlight.current === change) {
+                inFlight.current = null;
+                setBusy(false);
+                onUpdate(action);
+            }
         }
     }
 

@@ -144,6 +144,38 @@
     transform: rotate(-9deg);
 }
 
+[data-demo-album="Tidal Maps"] .demo-artwork {
+    background: linear-gradient(155deg, #051f39, #3b958c 65%, #f5c591);
+}
+
+[data-demo-album="Tidal Maps"] .demo-artwork::before {
+    inset: 18% 19% 51% 50%;
+    border-radius: 50%;
+    background: linear-gradient(#f5ecbf, #f5c591);
+}
+
+[data-demo-album="Tidal Maps"] .demo-artwork::after {
+    inset-block-start: 48%;
+    background: linear-gradient(165deg, #257584, #0b1937);
+}
+
+[data-demo-album="Open Window"] .demo-artwork {
+    background: linear-gradient(120deg, #e28772, #91485b);
+}
+
+[data-demo-album="Open Window"] .demo-artwork::before {
+    inset: 15% 15% 20% 25%;
+    border-radius: 0;
+    background: linear-gradient(150deg, #4b4067, #fec47a);
+    box-shadow: -1.6rem 1.6rem #452c50;
+}
+
+[data-demo-album="Open Window"] .demo-artwork::after {
+    inset: 15% 43% 20% 54%;
+    background: #452c50;
+    clip-path: none;
+}
+
 .track-details {
     container-type: inline-size;
     width: 100%;

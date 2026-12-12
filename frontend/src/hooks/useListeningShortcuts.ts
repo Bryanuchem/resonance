@@ -16,7 +16,7 @@ export function useListeningShortcuts(
                 event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey ||
                 event.metaKey || event.isComposing ||
                 (event.target instanceof Element &&
-                    event.target.closest("input, select, textarea, button, a, [contenteditable]"))
+                    event.target.closest("input:not([type=range]), select, textarea, [contenteditable]"))
             ) {
                 return;
             }

@@ -3,6 +3,7 @@ import type { PlaybackAction } from "../api/listeningRoom";
 import { PlayerIcon } from "./PlayerIcon";
 
 interface PlaybackControlsProps {
+    demo: boolean;
     playing: boolean;
     disabled: boolean;
     disallowed: string[];
@@ -12,6 +13,7 @@ interface PlaybackControlsProps {
 }
 
 export function PlaybackControls({
+    demo,
     playing,
     disabled,
     disallowed,
@@ -20,7 +22,11 @@ export function PlaybackControls({
     onCommand,
 }: PlaybackControlsProps) {
     return (
-        <div className="playback-controls" role="group" aria-label="Spotify playback controls">
+        <div
+            className="playback-controls"
+            role="group"
+            aria-label={demo ? "Demo playback controls" : "Spotify playback controls"}
+        >
             <button
                 type="button"
                 aria-label="Previous"
