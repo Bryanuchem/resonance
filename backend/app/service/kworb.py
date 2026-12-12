@@ -259,6 +259,8 @@ def snapshot(
             lead = sum(song.streams for song in songs if not song.title.startswith("*"))
             feature = sum(song.streams for song in songs if song.title.startswith("*"))
             total = lead + feature
+            if all(song.daily is not None for song in songs):
+                daily = sum(song.daily for song in songs)
     else:
         summary = required_table(songs_document, "As lead")
         totals = {

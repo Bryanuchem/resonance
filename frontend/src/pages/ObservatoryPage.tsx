@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
     findArtists,
     loadComparison,
+    loadSources,
     songLimits,
     type ObservatoryArtist,
     type ObservatoryFilters,
@@ -43,10 +44,16 @@ export function ObservatoryPage() {
         [selected, filters, songLimit],
     );
     const searchState = useObservatory(term.length >= 2 ? search : null, 250);
+    const sourceState = useObservatory(loadSources);
     const comparisonState = useObservatory(selected.length ? compare : null, 0, retry, pollWhileIndexing);
     const results = comparisonState.status === "ready" ? comparisonState.data.artists : [];
-    const source = comparisonState.status === "ready" ? comparisonState.data.source : undefined;
+    const activeSource = sourceState.status === "ready" ? sourceState.data[filters.view] : undefined;
+    const source = comparisonState.status === "ready" ? comparisonState.data.source : activeSource;
     const fictional = source === "fictional";
+    const examples = fictional && sourceState.status === "ready" ? sourceState.data.examples : [];
+    const missing = comparisonState.status === "ready"
+        ? selected.filter((item) => !results.some(({ artist }) => artist.id === item.id))
+        : [];
     const releaseRetryAt = results.find(({ release_retry_at }) => !!release_retry_at)?.release_retry_at;
     useEffect(() => {
         if (!releaseRetryAt) return;
@@ -56,7 +63,8 @@ export function ObservatoryPage() {
     }, [releaseRetryAt]);
     const indexing = comparisonState.status === "ready" && comparisonState.data.indexing === true;
     const incompleteDates = results.some(({ undated_tracks }) => !!undated_tracks);
-    const noReleaseMatches = !history && !!releaseYear && results.every(({ songs }) => !songs.length);
+    const noReleaseMatches = !history && !!releaseYear && results.length > 0
+        && results.every(({ songs }) => !songs.length);
     const songCredits = useObservatorySongCredits(results, !history || fictional);
     const hits = searchState.status === "ready"
         ? searchState.data.filter((hit) => !selected.some((artist) => artist.id === hit.id))
@@ -90,7 +98,7 @@ export function ObservatoryPage() {
                 <h1>Observatory</h1>
                 <div className="observatory-heading-tools">
                     {fictional && <span className="observatory-coverage">Fictional demo</span>}
-                    {!history && !fictional && comparisonState.status === "ready" && (
+                    {!history && source === "kworb" && (
                         <a className="observatory-spotify-source" href="https://kworb.net/spotify/">
                             <span className="observatory-spotify-mark">
                                 <img src="/spotify-white.png" alt="Spotify" />
@@ -123,13 +131,19 @@ export function ObservatoryPage() {
                             type="search"
                             value={query}
                             onChange={(event) => setQuery(event.target.value)}
-                            placeholder="Search artists"
+                            placeholder={history || fictional ? "Artist name" : "Name or link"}
+                            maxLength={512}
                             disabled={selected.length >= maxArtists}
                         />
                         {searchState.status === "loading" && <p role="status">Searching artists…</p>}
                         {searchState.status === "error" && <p role="alert">{searchState.message}</p>}
                         {searchState.status === "ready" && !hits.length && (
-                            <p role="status">No additional artists found.</p>
+                            <p role="status">
+                                {searchState.data.length ? "Already selected."
+                                    : fictional ? "No match in the fictional demo."
+                                    : history ? "No match in the imported history."
+                                    : "No matching Kworb catalogue. Try a Spotify artist link."}
+                            </p>
                         )}
                         {!!hits.length && (
                             <ul className="observatory-results" aria-label="Artist results">
@@ -241,10 +255,24 @@ export function ObservatoryPage() {
                     {!selected.length && (
                         <section className="observatory-panel observatory-report-placeholder">
                             <h2>Choose an artist to explore</h2>
-                            <p>Use the artist search to build a report for one or more artists.</p>
-                            <button type="button" onClick={() => document.getElementById("observatory-search")?.focus()}>
-                                Find an artist
-                            </button>
+                            <p>
+                                {fictional ? "Explore six fictional artists without connecting an account."
+                                    : history ? "Search the artists in your local stream export."
+                                    : "Search by artist name or paste a Spotify artist link to check Kworb coverage."}
+                            </p>
+                            <div className="observatory-start">
+                                {examples.length >= 2 && (
+                                    <button type="button" onClick={() => {
+                                        setSelected(examples.slice(0, 2));
+                                        setQuery("");
+                                    }}>
+                                        Compare {examples[0].name} and {examples[1].name}
+                                    </button>
+                                )}
+                                <button type="button" onClick={() => document.getElementById("observatory-search")?.focus()}>
+                                    Find an artist
+                                </button>
+                            </div>
                         </section>
                     )}
                     {comparisonState.status === "loading" && (
@@ -273,10 +301,18 @@ export function ObservatoryPage() {
                             <button type="button" onClick={() => setRetry((current) => current + 1)}>Retry</button>
                         </div>
                     )}
-                    {history && comparisonState.status === "ready" && results.length === 0 && (
+                    {missing.length > 0 && (
                         <p role="status" className="observatory-panel">
-                            Search for an artist with stream history in this view.
+                            {missing.map(({ name }) => name).join(", ")} · No match in this
+                            {fictional ? " demo" : history ? " export" : " catalogue"}.
+                            {" "}Search this view to add a match.
                         </p>
+                    )}
+                    {noReleaseMatches && indexing && (
+                        <section className="observatory-panel observatory-report-placeholder" role="status">
+                            <h2>Checking {releaseYear} releases</h2>
+                            <p>Verified matches will appear here. Open Release coverage to follow each artist.</p>
+                        </section>
                     )}
                     {comparisonState.status === "ready" && noReleaseMatches && !indexing && (
                         <section className="observatory-panel observatory-report-placeholder">
@@ -300,7 +336,7 @@ export function ObservatoryPage() {
                             </button>
                         </section>
                     )}
-                    {comparisonState.status === "ready" && !noReleaseMatches && (
+                    {results.length > 0 && !noReleaseMatches && (
                         <>
                             {results.length === 1 && <h2 className="observatory-report-artist">{results[0].artist.name}</h2>}
                             <ObservatoryMetrics artists={results} chart={false} history={history} />

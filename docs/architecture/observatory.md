@@ -4,6 +4,8 @@ The default dashboard compares up to six fictional artists without credentials o
 
 The fictional catalogue also shows a monthly stream comparison for the previous calendar year. It uses the same fictional daily rows as Imported stream history and respects the selected artists and applied song release year. Catalogue ranking order does not affect monthly totals. Live catalogue snapshots contain point-in-time figures. Use Imported stream history for a line chart based on a real dated export.
 
+The opening screen identifies the active source. Choose **Compare Morrowfield and Hollow Coast** to open a two-artist demo in one step. When switching sources, selections stay visible and any artists missing from the new source are named separately. A missing match contributes no value to a comparison.
+
 | View | What it measures |
 | --- | --- |
 | Catalogue snapshot | Cumulative song and album counts from their respective snapshot dates. Daily figures describe the snapshot's daily count. |
@@ -13,6 +15,14 @@ The fictional catalogue also shows a monthly stream comparison for the previous 
 | Experimental ListenBrainz, backend only | Community sample listens from a local index. |
 
 A shared recording can appear in multiple artists' catalogues. Lead and featured totals are per artist. Song totals and album rankings may overlap. Add neither across scopes to produce a global total.
+
+Filtered daily counts sum all matching songs before applying the visible row limit. If any daily value is missing, the filtered daily total is unavailable. A lead/featured share is shown only when both totals are known.
+
+## Finding artists
+
+In an authorized live catalogue, artist search checks Kworb's rankings and artist directory first. If both miss, a connected session can look up the name in Spotify. Up to five Spotify IDs are checked for a matching Kworb song catalogue. The artist search never substitutes Spotify popularity for stream counts.
+
+Paste a full Spotify artist URL or artist URI to bypass name search and check that ID directly, even during a Spotify cooldown. Expired sessions and upstream failures are reported separately from an empty result. When a provider supplies a retry delay the search shows the corresponding local time. Imported stream history searches its own artist names independently.
 
 ## Provider access
 

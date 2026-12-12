@@ -95,7 +95,7 @@ def snapshot(artist: KworbArtist, release_year: int | None, *, sort_by="cumulati
     return KworbPerformance(
         artist=artist,
         streams=lead + feature if songs else None,
-        daily=sum(song.daily or 0 for song in songs) if not release_year else None,
+        daily=sum(song.daily for song in songs) if songs else None,
         songs_as_of=SNAPSHOT,
         albums_as_of=SNAPSHOT if albums else None,
         songs=songs,

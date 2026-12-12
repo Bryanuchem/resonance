@@ -15,7 +15,7 @@ export function ObservatoryReleaseProgress({ artists, indexing, fictional = fals
     return (
         <>
             <button type="button" popoverTarget="observatory-release-details" className="observatory-release-trigger">
-                Release coverage ⓘ
+                Release coverage {pausedUntil ? "· Paused" : indexing ? "· Checking" : "ⓘ"}
             </button>
             <section
                 id="observatory-release-details"
@@ -39,11 +39,12 @@ export function ObservatoryReleaseProgress({ artists, indexing, fictional = fals
                 <ul>
                     {tracked.map(({ artist, release_tracks_total, release_tracks_pending, undated_tracks, release_retry_at }) => {
                         const total = release_tracks_total ?? 0;
-                        const pending = release_tracks_pending ?? 0;
+                        const cachedOnly = release_tracks_pending == null && !fictional;
+                        const pending = release_tracks_pending ?? undated_tracks ?? 0;
                         const checked = total - pending;
                         const verified = total - (undated_tracks ?? 0);
                         const unresolved = checked - verified;
-                        const status = release_retry_at ? "Paused" : pending
+                        const status = cachedOnly && pending ? "Cached only" : release_retry_at ? "Paused" : pending
                             ? checked ? "Checking" : "Queued"
                             : unresolved ? "Incomplete" : "Complete";
 
@@ -62,6 +63,7 @@ export function ObservatoryReleaseProgress({ artists, indexing, fictional = fals
                                     <span>{numbers.format(checked)} / {numbers.format(total)} checked</span>
                                     <span>
                                         {numbers.format(verified)} verified
+                                        {cachedOnly && pending > 0 && ` · ${numbers.format(pending)} unknown`}
                                         {release_retry_at && ` · ${numbers.format(pending)} waiting`}
                                         {unresolved > 0 && ` · ${numbers.format(unresolved)} unresolved`}
                                     </span>

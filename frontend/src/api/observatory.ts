@@ -3,6 +3,16 @@ export interface ObservatoryArtist {
     name: string;
 }
 
+interface ObservatorySources {
+    snapshot: "kworb" | "fictional";
+    history: "local" | "fictional";
+    examples: ObservatoryArtist[];
+}
+
+export function loadSources(signal: AbortSignal) {
+    return getObservatory<ObservatorySources>("sources", new URLSearchParams(), signal);
+}
+
 export interface RankedStream {
     id: string;
     title: string;
@@ -52,6 +62,11 @@ async function getObservatory<T>(path: string, params: URLSearchParams, signal: 
     if (!response.ok) {
         const error = await response.json().catch(() => null);
         const detail = typeof error?.detail === "string" ? error.detail : "Observatory data is unavailable.";
+        const seconds = Number(response.headers.get("Retry-After"));
+        if (response.status === 429 && Number.isFinite(seconds) && seconds > 0) {
+            const resume = new Date(Date.now() + seconds * 1000);
+            throw new Error(`${detail} Retry after ${resume.toLocaleString()}.`);
+        }
         throw new Error(detail);
     }
     return response.json() as Promise<T>;

@@ -1,5 +1,9 @@
+import math
+import re
+import time
 from datetime import date
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -33,7 +37,7 @@ async def song_artists(
     request: Request,
     track: Annotated[str, Query(pattern=rf"^{kworb.ID_PATTERN}$")],
 ) -> list[str]:
-    if not settings.observatory_live_providers:
+    if not settings.observatory_live_providers or re.fullmatch(r"Demo\d{18}", track):
         return observatory_demo.credits(track)
     try:
         artists = await run_in_threadpool(kworb.song_artists, track)
@@ -52,26 +56,115 @@ async def song_artists(
     return [artist["name"] for artist in (recording or {}).get("artists", []) if artist.get("name")]
 
 
-@router.get("/artists")
-def artists(
-    q: Annotated[str, Query(min_length=2, max_length=100)],
-    view: Literal["snapshot", "history"] = "snapshot",
-) -> list[KworbArtist]:
-    term = q.strip().casefold()
-    if len(term) < 2:
-        return []
-    if view == "history":
-        try:
-            index = history_artist_index() if has_history_file() else observatory_demo.ARTISTS
-            return [artist for artist in index.values() if term in artist.name.casefold()][:20]
-        except (OSError, TypeError, ValueError, AttributeError) as error:
-            raise HTTPException(422, "Check the format of the historical stream CSV.") from error
-    if not settings.observatory_live_providers:
-        return [artist for artist in observatory_demo.ARTISTS.values() if term in artist.name.casefold()]
+@router.get("/sources")
+def sources():
+    return {
+        "snapshot": "kworb" if settings.observatory_live_providers else "fictional",
+        "history": "local" if has_history_file() else "fictional",
+        "examples": list(observatory_demo.ARTISTS.values()),
+    }
+
+
+def spotify_artist_id(query: str) -> str | None:
+    if "://" not in query and not query.startswith("spotify:"):
+        return None
+    url = urlsplit(query)
+    if url.scheme == "https" and url.hostname == "open.spotify.com":
+        match = re.fullmatch(rf"/(?:intl-[\w-]+/)?artist/({kworb.ID_PATTERN})/?", url.path)
+    elif url.scheme == "spotify":
+        match = re.fullmatch(rf"artist:({kworb.ID_PATTERN})", url.path)
+    else:
+        match = None
+    if not match:
+        raise ValueError("Invalid Spotify artist link")
+    return match[1]
+
+
+async def search_live_artists(q: str, session_id: str | None) -> list[KworbArtist]:
     try:
-        return kworb.search_artists(q)
+        identifier = spotify_artist_id(q)
+        if identifier:
+            match = await run_in_threadpool(kworb.catalogue_artist, identifier)
+            return [match] if match else []
+        matches = await run_in_threadpool(kworb.search_artists, q)
     except (httpx.HTTPError, kworb.KworbUnavailable) as error:
         raise HTTPException(502, "Kworb artist search is temporarily unavailable.") from error
+    except ValueError as error:
+        raise HTTPException(400, "Enter an artist name or a valid Spotify artist link.") from error
+
+    if matches:
+        return matches
+    if not session_id:
+        raise HTTPException(
+            401,
+            "No Kworb match. Connect Spotify in the Listening Room or paste a Spotify artist link.",
+        )
+    retry_at = kworb.spotify_release_index.retry_at(kworb.DATA_DIRECTORY)
+    if retry_at:
+        delay = max(1, math.ceil(retry_at - time.time()))
+        raise HTTPException(
+            429,
+            "Spotify search is paused. Try the full name or paste a Spotify artist link.",
+            headers={"Retry-After": str(delay)},
+        )
+    try:
+        response = await music_request(
+            session_id, "GET", "/search", params={"q": q, "type": "artist", "limit": 5},
+        )
+    except PlaybackCommandError as error:
+        detail = f"{error} Try the full name or paste a Spotify artist link."
+        headers = {"Retry-After": str(error.retry_after)} if error.retry_after is not None else None
+        raise HTTPException(error.status_code, detail, headers=headers) from error
+
+    artists = response.get("artists") if isinstance(response, dict) else None
+    items = artists.get("items") if isinstance(artists, dict) else None
+    if not isinstance(items, list):
+        raise HTTPException(502, "Spotify did not return artist matches. Try again shortly.")
+
+    results = []
+    failed = False
+    seen = set()
+    for item in items[:5]:
+        identifier = item.get("id") if isinstance(item, dict) else None
+        if not isinstance(identifier, str) or not re.fullmatch(kworb.ID_PATTERN, identifier):
+            continue
+        if identifier in seen:
+            continue
+        seen.add(identifier)
+        try:
+            match = await run_in_threadpool(kworb.catalogue_artist, identifier)
+        except (httpx.HTTPError, kworb.KworbUnavailable):
+            failed = True
+            continue
+        if match is not None:
+            results.append(match)
+    if failed and not results:
+        raise HTTPException(502, "Could not verify Spotify matches against Kworb. Try again shortly.")
+    return results
+
+
+@router.get("/artists")
+async def artists(
+    request: Request,
+    q: Annotated[str, Query(min_length=2, max_length=512)],
+    view: Literal["snapshot", "history"] = "snapshot",
+) -> list[KworbArtist]:
+    query = q.strip()
+    if len(query) < 2:
+        return []
+    if len(query) > 100 and "://" not in query:
+        raise HTTPException(400, "Enter an artist name up to 100 characters or a Spotify artist link.")
+    if view == "snapshot" and settings.observatory_live_providers:
+        return await search_live_artists(query, request.cookies.get(SESSION_COOKIE))
+
+    index = observatory_demo.ARTISTS
+    if view == "history" and has_history_file():
+        try:
+            index = await run_in_threadpool(history_artist_index)
+        except (OSError, TypeError, ValueError, AttributeError) as error:
+            raise HTTPException(422, "Check the format of the historical stream CSV.") from error
+    term = query.casefold()
+    return [artist for artist in index.values() if term in artist.name.casefold()][:20]
 
 
 @router.get("/comparison")

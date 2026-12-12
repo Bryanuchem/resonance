@@ -38,6 +38,38 @@
     cursor: pointer;
 }
 
+.observatory-start {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    margin-top: 0.5rem;
+}
+
+.observatory-start button:first-child:not(:only-child) {
+    color: white;
+    background: var(--accent);
+}
+
+.observatory button:enabled:hover,
+.observatory :is(input, select):focus-visible {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px #006f701a;
+}
+
+.observatory :is(input, select, label, li) {
+    min-width: 0;
+}
+
+.observatory :is(button, h2, h3, .observatory-comparison-label) {
+    overflow-wrap: anywhere;
+}
+
+.observatory-controls :is([role="status"], [role="alert"]) {
+    font-size: 0.88rem;
+    line-height: 1.45;
+    margin-bottom: 0;
+}
+
 .observatory input,
 .observatory-results button {
     width: 100%;
@@ -257,7 +289,7 @@
 
 .observatory-kpis {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
     gap: 0.75rem;
 }
 
@@ -509,6 +541,8 @@
     position: sticky;
     top: 1rem;
     padding: 0.85rem;
+    max-height: calc(100dvh - 2rem);
+    overflow: auto;
 }
 
 .observatory-controls h2,
@@ -678,6 +712,7 @@
 
     .observatory-workspace .observatory-controls {
         position: static;
+        max-height: none;
     }
 
     .observatory-workspace .observatory-filters {
@@ -689,6 +724,10 @@
     display: flex;
     justify-content: space-between;
     gap: 0.5rem;
+}
+
+.observatory-rank-label > span {
+    min-width: 0;
 }
 
 .observatory-rank-label strong {

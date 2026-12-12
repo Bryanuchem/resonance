@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { loadSongArtists, type ArtistPerformance } from "../api/observatory";
 
 const spotifyTrack = /^[A-Za-z0-9]{22}$/;
-const cached = new Map<string, string[]>();
 
 export function useObservatorySongCredits(artists: ArtistPerformance[], enabled: boolean) {
+    const cache = useRef(new Map<string, string[]>());
+    const [unavailable, setUnavailable] = useState<Set<string>>(new Set());
     const key = enabled ? [...new Set(artists.flatMap((artist) => [
         ...artist.songs,
         ...(artist.years ?? []).flatMap((year) => year.songs.slice(0, 5)),
@@ -14,6 +15,7 @@ export function useObservatorySongCredits(artists: ArtistPerformance[], enabled:
 
     useEffect(() => {
         if (!key) return;
+        setUnavailable(new Set());
         const controller = new AbortController();
         const eligible = new Set(key.split(","));
         const queued = new Set<string>();
@@ -28,11 +30,15 @@ export function useObservatorySongCredits(artists: ArtistPerformance[], enabled:
                     const credits = await loadSongArtists(id, controller.signal);
                     if (controller.signal.aborted) break;
                     if (credits.length) {
-                        cached.set(id, credits);
+                        cache.current.set(id, credits);
                         redraw((count) => count + 1);
+                    } else {
+                        setUnavailable((previous) => new Set(previous).add(id));
                     }
                 } catch {
-                    // Unavailable credits leave the source title usable.
+                    if (!controller.signal.aborted) {
+                        setUnavailable((previous) => new Set(previous).add(id));
+                    }
                 }
             }
             active--;
@@ -43,7 +49,7 @@ export function useObservatorySongCredits(artists: ArtistPerformance[], enabled:
                 if (!entry.isIntersecting) continue;
                 observer.unobserve(entry.target);
                 const id = entry.target.getAttribute("data-observatory-song-id");
-                if (id && eligible.has(id) && !queued.has(id) && !cached.has(id)) {
+                if (id && eligible.has(id) && !queued.has(id) && !cache.current.has(id)) {
                     queued.add(id);
                     pending.push(id);
                 }
@@ -60,5 +66,11 @@ export function useObservatorySongCredits(artists: ArtistPerformance[], enabled:
         };
     }, [key]);
 
-    return cached;
+    const credits = new Map<string, string[]>();
+    for (const id of key.split(",")) {
+        const names = cache.current.get(id);
+        if (names) credits.set(id, names);
+        else if (unavailable.has(id)) credits.set(id, []);
+    }
+    return credits;
 }

@@ -54,7 +54,7 @@ function rankingOptions(
     credits: SongCredits,
     sortByDaily = false,
 ): EChartsCoreOption {
-    const tracks = artists.flatMap((row, index) => row[field].slice(0, 5).map((song) => {
+    const tracks = artists.flatMap((row, index) => row[field].slice(0, 8).map((song) => {
         const display = field === "songs" ? displaySong(song, credits) : { title: song.title, artists: "" };
         return {
             ...song,
@@ -104,9 +104,9 @@ export function ObservatoryMetrics({ artists, chart, history = false }: {
         ...(hasSolo ? [solo] : []),
         { label: chart ? "Featured chart streams" : "Featured streams", value: (row: ArtistPerformance) => row.streams == null ? null : row.feature_streams },
     ];
+    const metrics = hasDaily ? [rows[0], daily, ...rows.slice(1)] : rows;
+    const comparable = metrics.filter(({ value }) => artists.some((row) => value(row) != null));
     if (artists.length > 1) {
-        const metrics = hasDaily ? [rows[0], daily, ...rows.slice(1)] : rows;
-        const comparable = metrics.filter(({ value }) => artists.some((row) => value(row) != null));
         if (!comparable.length) return null;
         return (
             <section aria-labelledby="artist-comparison-heading">
@@ -145,10 +145,9 @@ export function ObservatoryMetrics({ artists, chart, history = false }: {
         );
     }
 
-    const cards = hasDaily ? [rows[0], daily, ...rows.slice(2)] : rows;
     return (
         <section className="observatory-kpis" aria-label="Key metrics">
-            {cards.map(({ label, value }) => (
+            {comparable.map(({ label, value }) => (
                 <article className="observatory-panel" key={label}>
                     <h2>{label}</h2>
                     <p className="observatory-single-metric">
@@ -184,7 +183,7 @@ function CreditShare({ artists, chart }: { artists: ArtistPerformance[]; chart: 
                 {artists.map(({ artist, lead_streams, feature_streams }) => {
                     const lead = lead_streams ?? 0;
                     const featured = feature_streams ?? 0;
-                    const total = lead + featured;
+                    const total = lead_streams == null || feature_streams == null ? 0 : lead + featured;
                     return (
                         <div key={artist.id} className="observatory-credit-artist">
                             {total > 0 ? <Visual title={artist.name} option={{
@@ -238,7 +237,9 @@ export function ObservatoryVisuals({
 
     return (
         <div className="observatory-visual-grid">
-            <CreditShare artists={artists} chart={chart} />
+            {artists.some(({ lead_streams, feature_streams }) =>
+                lead_streams != null && feature_streams != null && lead_streams + feature_streams > 0
+            ) && <CreditShare artists={artists} chart={chart} />}
             {!chart && artists.length > 1 && (
                 <ul className="observatory-artist-key" aria-label="Artist colors for stream charts">
                     {artists.map(({ artist }, index) => (
@@ -259,9 +260,11 @@ export function ObservatoryVisuals({
                     })),
                 }} />
             )}
-            <Visual title={chart ? "Highest-streamed chart tracks" : `Top songs by ${metric} streams`}
-                option={rankingOptions(artists, "songs", credits, sortByDaily)} />
-            {!chart && (!sortByDaily || artists.some(({ albums }) => albums.some(({ daily }) => daily !== null))) && (
+            {artists.some(({ songs }) => songs.some((row) => !sortByDaily || row.daily != null)) && (
+                <Visual title={chart ? "Highest-streamed chart tracks" : `Top songs by ${metric} streams`}
+                    option={rankingOptions(artists, "songs", credits, sortByDaily)} />
+            )}
+            {!chart && artists.some(({ albums }) => albums.some((row) => !sortByDaily || row.daily != null)) && (
                 <Visual title={`Top albums by ${metric} streams`}
                     option={rankingOptions(artists, "albums", credits, sortByDaily)} />
             )}

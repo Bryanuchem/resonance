@@ -88,7 +88,7 @@ export function ObservatoryRankings({
                             title={releaseYear && !history ? `Songs with a verified ${releaseYear} release` : "Songs"}
                             entries={result.songs}
                             chart={chart}
-                            credits={credits}
+                            credits={history && !fictional ? undefined : credits}
                             fictional={fictional}
                             sortByDaily={sortByDaily}
                             emptyMessage={releaseYear && !history && result.release_indexing

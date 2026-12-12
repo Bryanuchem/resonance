@@ -34,7 +34,8 @@ export function displaySong(song: RankedStream, credits: SongCredits) {
         }
         return { title: cleanTitle, artists: joinArtists(artists) };
     }
-    return { title, artists: joinArtists(artists) };
+    const featurePair = artists.length === 2 && (song.title.startsWith("*") || song.credit === "feature");
+    return { title, artists: featurePair ? artists.join(" ft ") : joinArtists(artists) };
 }
 
 export function ObservatorySong({ song, credits }: {
@@ -45,7 +46,7 @@ export function ObservatorySong({ song, credits }: {
     return (
         <span className="observatory-song" data-observatory-song-id={song.id}>
             <span>{display.title}</span>
-            <small>{display.artists || "Artist credits unavailable"}</small>
+            <small>{display.artists || (credits.has(song.id) ? "Artist credits unavailable" : "Checking credits…")}</small>
         </span>
     );
 }

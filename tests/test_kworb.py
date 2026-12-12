@@ -12,6 +12,29 @@ from app.main import app
 from app.service import kworb
 from app.service import spotify_releases
 from app.service import stream_history
+from app.service.listening_room import PlaybackCommandError
+
+
+@pytest.fixture(autouse=True)
+def isolate_observatory(monkeypatch, tmp_path):
+    config = replace(kworb_api.settings, observatory_live_providers=False)
+    monkeypatch.setattr(kworb_api, "settings", config)
+    monkeypatch.setattr(kworb, "DATA_DIRECTORY", tmp_path)
+    monkeypatch.setattr(stream_history, "HISTORY_FILE", tmp_path / "historical-streams.csv")
+
+
+def test_demo_sources_work_without_a_provider_and_never_forward_demo_ids(monkeypatch):
+    client = TestClient(app, base_url="http://localhost")
+    endpoint = "/api/observatory/kworb"
+    sources = client.get(f"{endpoint}/sources").json()
+    assert sources["snapshot"] == sources["history"] == "fictional"
+    assert [item["name"] for item in sources["examples"][:2]] == ["Morrowfield", "Hollow Coast"]
+
+    config = replace(kworb_api.settings, observatory_live_providers=True)
+    monkeypatch.setattr(kworb_api, "settings", config)
+    monkeypatch.setattr(kworb, "song_artists", lambda _: pytest.fail("Demo ID reached an external lookup."))
+    response = client.get(f"{endpoint}/song-artists", params={"track": "Demo" + "0" * 18})
+    assert response.json() == ["Morrowfield"]
 
 
 def test_freq_and_market_observations_keep_chart_periods_separate():
@@ -59,6 +82,7 @@ def test_snapshot_release_filter_joins_by_id_and_uses_earliest_verified_date(tmp
     all_songs = kworb.snapshot(result.artist, 2026, sort_by="daily", song_limit=None)
     assert [row.streams for row in all_songs.songs] == [300, 2000]
     assert daily.streams == result.streams
+    assert daily.daily == 7
     assert daily.solo_streams is None
 
 
@@ -90,6 +114,77 @@ def test_missing_kworb_credits_use_the_exact_spotify_recording(monkeypatch):
     client = TestClient(app, base_url="http://localhost", cookies={kworb_api.SESSION_COOKIE: "fixture"})
     response = client.get("/api/observatory/kworb/song-artists", params={"track": track})
     assert response.json() == ["Bad Bunny", "Drake"]
+
+
+def test_spotify_artist_search_returns_only_available_kworb_catalogues(monkeypatch):
+    kidd = kworb.KworbArtist(id="3XpBO9TZxfQtfKXg8guWYI", name="Kidd Carder")
+    missing_id = "0" * 22
+    monkeypatch.setattr(kworb_api, "settings", replace(kworb_api.settings, observatory_live_providers=True))
+    monkeypatch.setattr(kworb, "search_artists", lambda _: [])
+    monkeypatch.setattr(kworb, "catalogue_artist", lambda identifier: kidd if identifier == kidd.id else None)
+    monkeypatch.setattr(kworb.spotify_release_index, "retry_at", lambda _: None)
+    searches = []
+
+    async def spotify_search(session_id, method, path, *, params):
+        searches.append((session_id, method, path, params))
+        return {"artists": {"items": [{"id": kidd.id}, {"id": missing_id}]}}
+
+    monkeypatch.setattr(kworb_api, "music_request", spotify_search)
+    client = TestClient(app, base_url="http://localhost", cookies={kworb_api.SESSION_COOKIE: "fixture"})
+    endpoint = "/api/observatory/kworb/artists"
+    response = client.get(endpoint, params={"q": "kidd c"})
+    assert response.json() == [kidd.model_dump()]
+    assert searches == [("fixture", "GET", "/search", {"q": "kidd c", "type": "artist", "limit": 5})]
+
+    monkeypatch.setattr(kworb.spotify_release_index, "retry_at", lambda _: 1.0)
+    assert client.get(endpoint, params={"q": "kidd c"}).status_code == 429
+    link = f"https://open.spotify.com/artist/{kidd.id}"
+    assert client.get(endpoint, params={"q": link}).json() == [kidd.model_dump()]
+    localized = f"https://open.spotify.com/intl-fr/artist/{kidd.id}?si={'x' * 100}"
+    assert client.get(endpoint, params={"q": localized}).json() == [kidd.model_dump()]
+    assert client.get(endpoint, params={"q": f"spotify:artist:{kidd.id}"}).json() == [kidd.model_dump()]
+    assert client.get(endpoint, params={"q": link.replace("/artist/", "/track/")}).status_code == 400
+    assert len(searches) == 1
+
+
+@pytest.mark.parametrize("status", [401, 429, 502])
+def test_spotify_search_propagates_provider_error_and_retry_delay(monkeypatch, status):
+    config = replace(kworb_api.settings, observatory_live_providers=True)
+    monkeypatch.setattr(kworb_api, "settings", config)
+    monkeypatch.setattr(kworb, "search_artists", lambda _: [])
+    monkeypatch.setattr(kworb.spotify_release_index, "retry_at", lambda _: None)
+
+    async def unavailable(*args, **kwargs):
+        raise PlaybackCommandError(status, "Lookup paused.", 27 if status == 429 else None)
+
+    monkeypatch.setattr(kworb_api, "music_request", unavailable)
+    client = TestClient(app, base_url="http://localhost", cookies={kworb_api.SESSION_COOKIE: "test"})
+    response = client.get("/api/observatory/kworb/artists?q=example")
+    assert response.status_code == status
+    assert "Lookup paused." in response.json()["detail"]
+    assert response.headers.get("Retry-After") == ("27" if status == 429 else None)
+
+
+def test_unverifiable_catalogue_does_not_appear_as_no_matches(monkeypatch):
+    config = replace(kworb_api.settings, observatory_live_providers=True)
+    monkeypatch.setattr(kworb_api, "settings", config)
+    monkeypatch.setattr(kworb, "search_artists", lambda _: [])
+    monkeypatch.setattr(kworb.spotify_release_index, "retry_at", lambda _: None)
+    checked = []
+
+    async def candidates(*args, **kwargs):
+        return {"artists": {"items": [None, {"id": "?"}, {"id": "1" * 22}, {"id": "1" * 22}]}}
+
+    def unavailable(identifier):
+        checked.append(identifier)
+        raise kworb.KworbUnavailable("Service unavailable.")
+
+    monkeypatch.setattr(kworb_api, "music_request", candidates)
+    monkeypatch.setattr(kworb, "catalogue_artist", unavailable)
+    client = TestClient(app, base_url="http://localhost", cookies={kworb_api.SESSION_COOKIE: "test"})
+    response = client.get("/api/observatory/kworb/artists?q=example")
+    assert response.status_code == 502
+    assert checked == ["1" * 22]
 
 
 def test_snapshot_and_chart_reject_filters_for_other_metrics():
@@ -128,6 +223,7 @@ def test_fictional_catalogue_comparisons_need_no_provider(monkeypatch):
     for result in ranked:
         assert [song["release_date"] for song in result["songs"]] == ["2024-10-15", "2024-06"]
         assert result["songs"][0]["daily"] > result["songs"][1]["daily"]
+        assert result["daily"] == sum(song["daily"] for song in result["songs"])
 
 
 def test_corrupt_release_cache_and_invalid_dates_are_ignored(tmp_path):
