@@ -14,6 +14,12 @@ Use the Spotify tab to start a separate draft from search, liked tracks or an ac
 
 Spotify drafts, including notes and versions, stay in page memory and are excluded from JSON and browser storage. Publish before navigating away to keep a sequence on Spotify. Only the name and ordered Spotify track references are sent for publication. Notes and candidates stay in the editor. See the [Spotify developer terms](https://developer.spotify.com/terms) and [attribution policy](https://developer.spotify.com/policy).
 
+## Creating a private copy
+
+The editor checks for private playlist access before showing the final sequence. Reconnect in a separate tab if an older Spotify session lacks that permission. Cancelling the review leaves the account unchanged.
+
+After confirmation, the server [creates a private playlist](https://developer.spotify.com/personal/documentation/web-api/reference/create-playlist) and [appends ordered track URIs](https://developer.spotify.com/personal/documentation/web-api/reference/add-items-to-playlist) in batches of up to 100. Each confirmed batch counts toward the result. If an append fails, open the partial copy and check it before creating another. The server never retries an uncertain write automatically.
+
 ## Checks
 
 From `frontend` run `node --experimental-strip-types --test tests/playlist-studio.test.mjs` and `npm run test:browser -- playlist-studio`. The browser tests use fictional API responses.

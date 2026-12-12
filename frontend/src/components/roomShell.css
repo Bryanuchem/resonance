@@ -129,8 +129,16 @@ button:disabled {
 .room-symbol {
     width: 1.25rem;
     color: var(--accent);
-    text-align: center;
-    font-size: 1.23rem;
+}
+
+@media (min-width: 52.01rem) and (min-height: 32rem) {
+    .app-sidebar {
+        position: sticky;
+        top: 0;
+        align-self: start;
+        height: 100dvh;
+        overflow-y: auto;
+    }
 }
 
 .app-main {
@@ -182,17 +190,6 @@ button:disabled {
     max-width: 36rem;
     margin: 0;
     line-height: 1.55;
-}
-
-.room-preview .muted {
-    color: var(--quiet);
-    font-size: 0.875rem;
-}
-
-.preview-symbol {
-    color: var(--accent);
-    font-size: 3rem;
-    line-height: 1;
 }
 
 @media (max-width: 52rem) {

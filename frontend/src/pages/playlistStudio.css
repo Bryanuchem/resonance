@@ -87,6 +87,10 @@
     max-width: 100%;
 }
 
+.studio-toolbar .studio-actions:first-child {
+    flex: 1 1 24rem;
+}
+
 .studio-workspace {
     display: grid;
     grid-template-columns: minmax(0, 1.45fr) minmax(20rem, 1fr);
