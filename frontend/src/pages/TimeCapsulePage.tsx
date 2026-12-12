@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { capsuleUrl, type HistoryOverview, type HistoryPage } from "../api/timeCapsule";
+import { capsuleUrl, type HistoryFilters, type HistoryOverview, type HistoryPage } from "../api/timeCapsule";
 import { CapsuleHistory } from "../components/CapsuleHistory";
 import { CapsuleInbox } from "../components/CapsuleInbox";
 import { CapsuleMemories } from "../components/CapsuleMemories";
@@ -9,10 +9,12 @@ import { formatCapsuleDate, localDate } from "../utils/capsuleDate";
 
 import "./timeCapsule.css";
 
+const allHistory: HistoryFilters = { start: "", end: "", artist: "", compare: "" };
+
 export function TimeCapsulePage() {
     const [day, setDay] = useState(localDate);
     const [fullHistory, setFullHistory] = useState(false);
-    const [dates, setDates] = useState({ start: "", end: "" });
+    const [filters, setFilters] = useState(allHistory);
     const [offset, setOffset] = useState(0);
     const [revision, setRevision] = useState(0);
     const overview = useCapsuleData<HistoryOverview>(
@@ -20,7 +22,7 @@ export function TimeCapsulePage() {
         revision,
     );
     const history = useCapsuleData<HistoryPage>(
-        fullHistory ? capsuleUrl("/history", { ...dates, offset: String(offset) }) : null,
+        fullHistory ? capsuleUrl("/history", { ...filters, offset: String(offset) }) : null,
         revision,
     );
     const active = fullHistory ? history : overview;
@@ -30,13 +32,13 @@ export function TimeCapsulePage() {
         setRevision((current) => current + 1);
     }
 
-    function filterHistory(start: string, end: string) {
-        setDates({ start, end });
+    function filterHistory(next: HistoryFilters) {
+        setFilters(next);
         setOffset(0);
     }
 
     function openMemory(date: string) {
-        filterHistory(date, date);
+        filterHistory({ ...allHistory, start: date, end: date });
         setFullHistory(true);
     }
 
@@ -44,16 +46,23 @@ export function TimeCapsulePage() {
         <div className="room-content time-capsule">
             <header className="room-heading">
                 <h1>Time Capsule</h1>
-                <button type="button" onClick={() => setFullHistory(!fullHistory)}>
-                    {fullHistory ? "← On This Day" : "Full history →"}
-                </button>
             </header>
+            <div className="capsule-views" role="group" aria-label="Time Capsule view">
+                <button type="button" aria-pressed={!fullHistory} onClick={() => setFullHistory(false)}>
+                    On This Day
+                </button>
+                <button type="button" aria-pressed={fullHistory} onClick={() => {
+                    if (!fullHistory) filterHistory(allHistory);
+                    setFullHistory(true);
+                }}>
+                    Full History
+                </button>
+            </div>
 
             {fullHistory ? (
                 <CapsuleHistory
                     data={history?.data}
-                    start={dates.start}
-                    end={dates.end}
+                    filters={filters}
                     onFilter={filterHistory}
                     onPage={setOffset}
                 />
@@ -79,7 +88,7 @@ export function TimeCapsulePage() {
                     <p>History through <time dateTime={lastDay}>{formatCapsuleDate(lastDay)}</time></p>
                 )}
                 <p>
-                    A stream is one music record in the export, including skips and partial plays.
+                    Play counts include skips and partial plays.
                     Listening time uses actual time played.
                 </p>
                 <CapsuleInbox reports={overview?.data?.reports ?? []} onRefresh={refresh} />

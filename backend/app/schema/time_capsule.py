@@ -29,6 +29,8 @@ class DayMemory(BaseModel):
     streams: int
     played_ms: int
     highlight: Listen
+    highlight_plays: int
+    highlight_played_ms: int
 
 
 class HistoryOverview(BaseModel):
@@ -42,6 +44,20 @@ class HistoryOverview(BaseModel):
 class HistoryTotal(BaseModel):
     label: str
     played_ms: int
+    plays: int | None = None
+
+
+class MusicTotal(HistoryTotal):
+    title: str
+    artist: str
+
+
+class ListeningPeriod(BaseModel):
+    day: date
+    hour: int | None
+    artist: str | None
+    played_ms: int
+    plays: int
 
 
 class HistoryPage(BaseModel):
@@ -49,6 +65,9 @@ class HistoryPage(BaseModel):
     played_ms: int
     months: list[HistoryTotal]
     artists: list[HistoryTotal]
-    tracks: list[HistoryTotal]
+    tracks: list[MusicTotal]
+    albums: list[MusicTotal]
+    activity: list[ListeningPeriod]
     listens: list[Listen]
     offset: int
+    available_artists: list[str]

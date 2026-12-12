@@ -1,5 +1,6 @@
 import json
 from dataclasses import replace
+from datetime import date
 from pathlib import Path
 from time import monotonic, sleep
 from zipfile import ZipFile
@@ -8,6 +9,8 @@ from fastapi.testclient import TestClient
 
 from app.api import time_capsule
 from app.main import app
+from app.schema.time_capsule import Listen
+from app.service.time_capsule import day_memory
 from app.workers import time_capsule as capsule_worker
 
 BASE = {
@@ -25,6 +28,71 @@ def write_archive(path, rows):
     with ZipFile(path, "w") as archive:
         archive.writestr("Export/Streaming_History_Audio_2024_0.json", json.dumps(rows))
         archive.writestr("Account.json", '{"private": "ignored"}')
+
+
+def test_day_highlight_ranks_by_plays_before_listening_time():
+    first = Listen(
+        ended_at="2025-12-02T13:30:00Z", title="Paper Moons",
+        artist="The Lantern Hours", album="Blue Windows", played_ms=30_000, skipped=False,
+    )
+    repeated = first.model_copy(update={"album": "Live Collection", "played_ms": 40_000})
+    longer = first.model_copy(update={"title": "Night Ferry", "played_ms": 180_000})
+    memory = day_memory(date(2025, 12, 2), [first, repeated, longer])
+    assert memory.highlight.title == "Paper Moons"
+    assert (memory.highlight_plays, memory.highlight_played_ms, memory.streams) == (2, 70_000, 3)
+
+
+def test_history_ranks_every_track_and_compares_selected_artists(tmp_path, monkeypatch):
+    settings = replace(
+        time_capsule.settings,
+        history_inbox=tmp_path / "inbox",
+        history_downloads=None,
+        history_database=tmp_path / "history.sqlite",
+    )
+    monkeypatch.setattr(time_capsule, "settings", settings)
+    settings.history_inbox.mkdir()
+    rows = [
+        {
+            **BASE, "ts": f"2025-12-02T13:{index:02d}:00Z",
+            "master_metadata_track_name": f"Track {index}",
+            "master_metadata_album_artist_name": "Hollow Coast" if index < 6 else "Morrowfield",
+        }
+        for index in range(8)
+    ]
+    rows.append({
+        **BASE, "ts": "2025-12-03T13:00:00Z", "master_metadata_album_artist_name": "Hollow Coast",
+    })
+    write_archive(settings.history_inbox / "history.zip", rows)
+    client = TestClient(app, base_url="http://localhost")
+    assert client.post(
+        "/api/time-capsule/imports/scan", headers={"X-Resonance-Action": "history-import"},
+    ).status_code == 204
+    endpoint = "/api/time-capsule/history"
+    day = dict(start="2025-12-02", end="2025-12-02")
+    comparison = client.get(endpoint, params={
+        **day, "artist": "Hollow Coast", "compare": "Morrowfield",
+    }).json()
+    assert [item["plays"] for item in comparison["artists"]] == [6, 2]
+    assert len(comparison["tracks"]) == 8
+    assert len(comparison["albums"]) == 2
+    assert comparison["albums"][0]["artist"] == "Hollow Coast"
+    assert comparison["albums"][0]["title"] == "Blue Windows"
+    assert comparison["tracks"][0]["artist"] == "Morrowfield"
+    assert [(item["hour"], item["artist"], item["plays"]) for item in comparison["activity"]] == [
+        (13, "Hollow Coast", 6),
+        (13, "Morrowfield", 2),
+    ]
+    assert sum(point["played_ms"] for point in comparison["activity"]) == comparison["played_ms"]
+    lifetime = client.get(endpoint, params={"artist": "Hollow Coast"}).json()
+    assert lifetime["streams"] == 7
+    assert lifetime["played_ms"] == 7 * BASE["ms_played"]
+    assert lifetime["available_artists"] == ["Hollow Coast", "Morrowfield"]
+    assert [point["plays"] for point in lifetime["activity"]] == [6, 1]
+    assert all(point["hour"] is None for point in lifetime["activity"])
+    all_artists = client.get(endpoint).json()
+    assert [point["plays"] for point in all_artists["activity"]] == [8, 1]
+    assert all(point["artist"] is None for point in all_artists["activity"])
+    assert all_artists["months"][0]["plays"] == 9
 
 
 def test_inbox_review_deduplication_and_local_date(tmp_path, monkeypatch):
@@ -68,6 +136,9 @@ def test_inbox_review_deduplication_and_local_date(tmp_path, monkeypatch):
     assert history["streams"] == 1
     assert history["played_ms"] == 90000
     assert history["listens"][0]["skipped"] is True
+    assert history["activity"] == [
+        {"day": "2024-12-02", "hour": 0, "plays": 1, "played_ms": 90000, "artist": None},
+    ]
     assert "192.0.2.1" not in database.read_bytes().decode(errors="ignore")
     assert len(list(Path(inbox).glob("*.zip"))) == 2
 

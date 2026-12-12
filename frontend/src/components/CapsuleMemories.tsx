@@ -26,8 +26,10 @@ export function CapsuleMemories({ day, overview, onDate, onHistory }: CapsuleMem
         <>
             <section className="capsule-hero" aria-labelledby="capsule-day">
                 <div>
-                    <p className="capsule-kicker">On This Day</p>
                     <h2 id="capsule-day">{formatCapsuleDate(day, false)}</h2>
+                    <p className="capsule-hero-description">
+                        See what you played on this calendar date across your listening history.
+                    </p>
                     <div className="capsule-date-control">
                         <button
                             type="button"
@@ -64,22 +66,29 @@ export function CapsuleMemories({ day, overview, onDate, onHistory }: CapsuleMem
             </section>
 
             {overview && (
-                <section aria-label="Listening memories">
+                <section aria-labelledby="capsule-memories-heading">
+                    <h2 id="capsule-memories-heading" className="capsule-section-heading">
+                        Listening memories
+                    </h2>
                     {overview.memories.length > 0 ? (
                         <ul className="capsule-memories">
                             {overview.memories.map((memory) => {
-                                const { day: memoryDate, highlight, streams, played_ms } = memory;
+                                const {
+                                    day: memoryDate, highlight, highlight_plays, highlight_played_ms,
+                                    streams, played_ms,
+                                } = memory;
                                 return (
                                     <li key={memoryDate}>
-                                        <time dateTime={memoryDate}>{memoryDate.slice(0, 4)}</time>
+                                        <time dateTime={memoryDate}>{formatCapsuleDate(memoryDate)}</time>
                                         <div>
+                                            <p>Most played · {highlight_plays} {highlight_plays === 1 ? "play" : "plays"}</p>
                                             <h3>{highlight.title}</h3>
                                             <p>
                                                 {highlight.artist ?? "Unknown artist"}
-                                                {highlight.album && " · " + highlight.album}
+                                                {" · "}{formatListeningTime(highlight_played_ms)} for this track
                                             </p>
                                             <p>
-                                                {streams} {streams === 1 ? "stream" : "streams"}
+                                                {streams.toLocaleString()} {streams === 1 ? "play" : "plays"} that day
                                                 {" · "}{formatListeningTime(played_ms)} listened
                                             </p>
                                         </div>
@@ -105,7 +114,7 @@ export function CapsuleMemories({ day, overview, onDate, onHistory }: CapsuleMem
                                 <button type="button" onClick={() => onDate(nearbyDay)}>
                                     Browse {formatCapsuleDate(nearbyDay, false)}
                                 </button>
-                            ) : <p>Open the import inbox below to get started.</p>}
+                            ) : !overview.first_day && <p>Open the import inbox below to get started.</p>}
                         </div>
                     )}
                 </section>

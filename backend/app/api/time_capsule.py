@@ -29,10 +29,13 @@ def history(
     end: date | None = None,
     zone: str = "UTC",
     offset: int = Query(default=0, ge=0),
+    artist: str = Query(default="", max_length=500),
+    compare: str = Query(default="", max_length=500),
 ) -> HistoryPage:
     if start and end and start > end:
         raise HTTPException(400, "Choose an end date on or after the start.")
-    return read_history(settings.history_database, start, end, history_zone(zone), offset)
+    artists = tuple(dict.fromkeys(name.strip() for name in (artist, compare) if name.strip()))
+    return read_history(settings.history_database, start, end, history_zone(zone), offset, artists)
 
 
 @router.post("/imports/scan", status_code=204)

@@ -25,6 +25,10 @@ export function formatListeningTime(ms: number) {
     return seconds + " sec";
 }
 
+export function formatPlays(plays: number) {
+    return plays.toLocaleString() + (plays === 1 ? " play" : " plays");
+}
+
 export function moveCapsuleDate(day: string, delta: number) {
     const date = new Date(day + "T12:00:00");
     date.setDate(date.getDate() + delta);

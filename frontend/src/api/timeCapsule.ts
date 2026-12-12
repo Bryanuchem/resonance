@@ -23,6 +23,8 @@ export interface DayMemory {
     streams: number;
     played_ms: number;
     highlight: Listen;
+    highlight_plays: number;
+    highlight_played_ms: number;
 }
 
 export interface HistoryOverview {
@@ -36,6 +38,17 @@ export interface HistoryOverview {
 export interface HistoryTotal {
     label: string;
     played_ms: number;
+    plays?: number | null;
+    title?: string;
+    artist?: string;
+}
+
+export interface ListeningPeriod {
+    day: string;
+    hour: number | null;
+    artist: string | null;
+    played_ms: number;
+    plays: number;
 }
 
 export interface HistoryPage {
@@ -44,8 +57,18 @@ export interface HistoryPage {
     months: HistoryTotal[];
     artists: HistoryTotal[];
     tracks: HistoryTotal[];
+    albums: HistoryTotal[];
+    activity: ListeningPeriod[];
     listens: Listen[];
     offset: number;
+    available_artists: string[];
+}
+
+export interface HistoryFilters {
+    start: string;
+    end: string;
+    artist: string;
+    compare: string;
 }
 
 const baseUrl = "/api/time-capsule";

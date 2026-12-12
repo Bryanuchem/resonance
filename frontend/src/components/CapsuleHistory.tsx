@@ -1,92 +1,167 @@
-import type { FormEvent } from "react";
+import { lazy, Suspense, useMemo, useState, type FormEvent } from "react";
 
-import type { HistoryPage, HistoryTotal } from "../api/timeCapsule";
-import { formatListeningTime } from "../utils/capsuleDate";
+import type { HistoryFilters, HistoryPage } from "../api/timeCapsule";
+import { formatCapsuleDate, formatListeningTime, formatPlays } from "../utils/capsuleDate";
+import { CapsuleRankings } from "./CapsuleRankings";
+
+const CapsuleTrend = lazy(() => import("./CapsuleTrend"));
 
 interface CapsuleHistoryProps {
     data?: HistoryPage;
-    start: string;
-    end: string;
-    onFilter: (start: string, end: string) => void;
+    filters: HistoryFilters;
+    onFilter: (filters: HistoryFilters) => void;
     onPage: (offset: number) => void;
 }
 
 const listenTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-const monthLabel = new Intl.DateTimeFormat(undefined, {
-    year: "numeric", month: "short", timeZone: "UTC",
-});
 
-function RankedList({ title, items }: { title: string; items: HistoryTotal[] }) {
+function ArtistComparison({ data, selected }: { data: HistoryPage; selected: string[] }) {
     return (
-        <section className="capsule-card">
-            <h3>{title}</h3>
-            <ol className="capsule-ranks">
-                {items.map((item) => (
-                    <li key={item.label}>
-                        <span>{item.label}</span>
-                        <span>{formatListeningTime(item.played_ms)}</span>
-                    </li>
-                ))}
-            </ol>
+        <section className="capsule-rank-grid" aria-label="Selected artist statistics">
+            {selected.map((name) => {
+                const row = data.artists.find(({ label }) => label === name);
+                const top = data.tracks.find(({ artist }) => artist === name);
+                const time = row?.played_ms ?? 0;
+                const share = data.played_ms ? time / data.played_ms : 0;
+                return (
+                    <article className="capsule-card capsule-comparison" key={name}>
+                        <h3>{name}</h3>
+                        <strong>{formatListeningTime(time)}</strong> · {formatPlays(row?.plays ?? 0)}
+                        {data.played_ms > 0 && (
+                            <>
+                                <div className="capsule-bar" aria-hidden="true">
+                                    <span style={{ width: share * 100 + "%" }} />
+                                </div>
+                                <small>{(share * 100).toFixed(1)}% of their combined listening time</small>
+                            </>
+                        )}
+                        {top && <p>Top song by time · {top.title}</p>}
+                    </article>
+                );
+            })}
         </section>
     );
 }
 
-function MonthlyActivity({ items }: { items: HistoryTotal[] }) {
-    const highest = items.reduce((maximum, item) => Math.max(maximum, item.played_ms), 1);
-    return (
-        <section className="capsule-card">
-            <h3>Listening by month</h3>
-            <ul className="capsule-months">
-                {items.map((item) => (
-                    <li key={item.label}>
-                        <time dateTime={item.label}>
-                            {monthLabel.format(new Date(item.label + "-01T00:00:00Z"))}
-                        </time>
-                        <meter
-                            aria-label={"Listening time in " + item.label}
-                            max={highest}
-                            value={item.played_ms}
-                        />
-                        <span>{formatListeningTime(item.played_ms)}</span>
-                    </li>
-                ))}
-            </ul>
-        </section>
-    );
-}
+export function CapsuleHistory({ data, filters, onFilter, onPage }: CapsuleHistoryProps) {
+    const { start, end, artist, compare } = filters;
+    const [filterError, setFilterError] = useState("");
+    const selected = useMemo(() => [...new Set([artist, compare].filter(Boolean))], [artist, compare]);
 
-export function CapsuleHistory({ data, start, end, onFilter, onPage }: CapsuleHistoryProps) {
-    function applyDates(event: FormEvent<HTMLFormElement>) {
+    function applyFilters(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        const dates = new FormData(event.currentTarget);
-        onFilter(String(dates.get("start")), String(dates.get("end")));
+        const fields = new FormData(event.currentTarget, (event.nativeEvent as SubmitEvent).submitter);
+        const from = String(fields.get("start"));
+        const singleDay = fields.get("period") === "day";
+        const through = singleDay ? from : String(fields.get("end"));
+        if ((singleDay && !from) || (from && through && from > through)) {
+            setFilterError(singleDay ? "Choose a From date first." : "Through must be on or after From.");
+            return;
+        }
+        const artistName = (field: string) => {
+            const name = String(fields.get(field)).trim();
+            const available = data?.available_artists ?? [];
+            if (!name || available.includes(name)) return name;
+            const search = name.toLocaleLowerCase();
+            return available.find((label) => label.toLocaleLowerCase() === search) ?? name;
+        };
+        const first = artistName("artist");
+        const second = artistName("compare");
+        if (first && first === second) {
+            setFilterError("Choose two different artists to compare.");
+            return;
+        }
+        const unknown = [first, second].find((name) => name && !data?.available_artists?.includes(name));
+        if (unknown && data?.available_artists?.length) {
+            setFilterError("Choose an artist in your history. No match for “" + unknown + "”.");
+            return;
+        }
+        setFilterError("");
+        onFilter({ start: from, end: through, artist: first || second, compare: first ? second : "" });
     }
 
     return (
         <>
             <section className="capsule-history-heading">
                 <h2>Full History</h2>
-                <form key={start + "/" + end} className="capsule-filters" onSubmit={applyDates}>
+                <form key={JSON.stringify(filters)} className="capsule-filters" onSubmit={applyFilters}>
                     <label>From <input type="date" name="start" defaultValue={start} /></label>
                     <label>Through <input type="date" name="end" defaultValue={end} /></label>
-                    <button type="submit">Apply dates</button>
+                    <label>
+                        Artist
+                        <input
+                            name="artist"
+                            list="capsule-artist-names"
+                            defaultValue={artist}
+                            placeholder="All artists"
+                            maxLength={500}
+                        />
+                    </label>
+                    <label>
+                        Compare with
+                        <input
+                            name="compare"
+                            list="capsule-artist-names"
+                            defaultValue={compare}
+                            placeholder="Optional"
+                            maxLength={500}
+                        />
+                    </label>
+                    <datalist id="capsule-artist-names">
+                        {data?.available_artists?.map((name) => <option key={name} value={name} />)}
+                    </datalist>
+                    <button type="submit">Apply filters</button>
+                    <button type="submit" name="period" value="day">Use From date only</button>
                     {(start || end) && (
-                        <button type="button" onClick={() => onFilter("", "")}>Clear dates</button>
+                        <button type="button" onClick={() => {
+                            setFilterError("");
+                            onFilter({ ...filters, start: "", end: "" });
+                        }}>All time</button>
                     )}
+                    {selected.length > 0 && <button type="button" onClick={() => {
+                        setFilterError("");
+                        onFilter({ ...filters, artist: "", compare: "" });
+                    }}>All artists</button>}
                 </form>
+                {filterError && <p role="alert">{filterError}</p>}
             </section>
             {data && (data.streams ? (
                 <>
-                    <p className="capsule-history-total">
-                        <strong>{formatListeningTime(data.played_ms)}</strong>
-                        {" across "}{data.streams.toLocaleString()} {data.streams === 1 ? "stream" : "streams"}
-                    </p>
-                    <MonthlyActivity items={data.months} />
-                    <div className="capsule-rank-grid">
-                        <RankedList title="Top artists by listening time" items={data.artists} />
-                        <RankedList title="Top tracks by listening time" items={data.tracks} />
-                    </div>
+                    {selected.length === 1 && (
+                        <h3 className="capsule-selection">
+                            {selected[0]}
+                            {start && start === end && " · " + formatCapsuleDate(start)}
+                        </h3>
+                    )}
+                    {selected.length === 2 && <ArtistComparison data={data} selected={selected} />}
+                    <dl className="capsule-history-totals">
+                        <div className="capsule-card">
+                            <dt>Listening time</dt>
+                            <dd>{formatListeningTime(data.played_ms)}</dd>
+                        </div>
+                        <div className="capsule-card">
+                            <dt>Plays</dt>
+                            <dd>{data.streams.toLocaleString()}</dd>
+                        </div>
+                        <div className="capsule-card">
+                            <dt>Songs</dt>
+                            <dd>{data.tracks.length.toLocaleString()}</dd>
+                        </div>
+                        <div className="capsule-card">
+                            <dt>{selected.length ? "Albums" : "Artists"}</dt>
+                            <dd>{(selected.length ? data.albums : data.artists).length.toLocaleString()}</dd>
+                        </div>
+                    </dl>
+                    {data.activity?.length > 0 && (
+                        <Suspense fallback={<p role="status" className="capsule-card">Loading listening trend…</p>}>
+                            <CapsuleTrend items={data.activity} selected={selected} />
+                        </Suspense>
+                    )}
+                    <CapsuleRankings
+                        data={data}
+                        singleArtist={selected.length === 1}
+                        onArtist={(name) => onFilter({ ...filters, artist: name, compare: "" })}
+                    />
                     <section className="capsule-card">
                         <h3>Listening timeline</h3>
                         <ul className="capsule-timeline">
@@ -133,7 +208,7 @@ export function CapsuleHistory({ data, start, end, onFilter, onPage }: CapsuleHi
                         </nav>
                     </section>
                 </>
-            ) : <p className="capsule-empty">No listening history for this date range.</p>)}
+            ) : <p className="capsule-empty">No plays match these filters.</p>)}
         </>
     );
 }
