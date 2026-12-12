@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { getEditions, type Artist, type Discography, type Editions, type ReleaseGroup } from "../api/musicUniverse";
 import { demoEditions } from "../utils/universeDemo";
+import { UniverseRecordingCredits } from "./UniverseRecordingCredits";
 
 type Props = {
     data: Discography;
@@ -59,6 +60,7 @@ function EditionList({ group, explore }: Pick<Props, "explore"> & { group: Relea
                                     <a href={`https://musicbrainz.org/recording/${track.id}`}>{track.title} ↗</a>
                                 )}
                                 <Credits artists={track.artists} explore={explore} />
+                                <UniverseRecordingCredits id={track.id} title={track.title} explore={explore} />
                             </li>
                         ))}
                     </ol>

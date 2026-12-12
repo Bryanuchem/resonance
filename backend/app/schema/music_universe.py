@@ -47,3 +47,14 @@ class Edition(BaseModel):
 class Editions(BaseModel):
     releases: list[Edition]
     total: int
+
+
+class CreditSource(BaseModel):
+    id: UUID
+    title: str
+    credits: list[Relationship]
+
+
+class RecordingCredits(BaseModel):
+    recording: CreditSource
+    works: list[CreditSource]

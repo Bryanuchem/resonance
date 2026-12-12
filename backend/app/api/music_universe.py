@@ -3,7 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.schema.music_universe import Artist, Discography, Editions
+from app.schema.music_universe import Artist, Discography, Editions, RecordingCredits
 from app.service import music_universe
 
 router = APIRouter(prefix="/music-universe", tags=["Music Universe"])
@@ -32,3 +32,8 @@ def artist(artist_id: UUID, offset: Offset = 0) -> Discography:
 @router.get("/release-groups/{group_id}")
 def editions(group_id: UUID, offset: Offset = 0) -> Editions:
     return _request(music_universe.editions, group_id, offset)
+
+
+@router.get("/recordings/{recording_id}/credits")
+def credits(recording_id: UUID) -> RecordingCredits:
+    return _request(music_universe.recording_credits, recording_id)

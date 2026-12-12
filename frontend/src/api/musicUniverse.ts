@@ -31,6 +31,17 @@ export type Editions = {
     }[];
 };
 
+export type CreditSource = {
+    id: string;
+    title: string;
+    credits: { artist: Artist; label: string }[];
+};
+
+export type RecordingCredits = {
+    recording: CreditSource;
+    works: CreditSource[];
+};
+
 async function read<T>(path: string): Promise<T> {
     const response = await fetch(`/api/music-universe/${path}`);
     const data = await response.json();
@@ -50,4 +61,8 @@ export function getDiscography(id: string, offset = 0) {
 
 export function getEditions(id: string, offset = 0) {
     return read<Editions>(`release-groups/${id}?offset=${offset}`);
+}
+
+export function getRecordingCredits(id: string) {
+    return read<RecordingCredits>(`recordings/${id}/credits`);
 }

@@ -93,3 +93,42 @@ def test_unavailable_musicbrainz_does_not_return_fictional_results(client, monke
     assert client.get("artists?q=Test").status_code == 503
     assert client.get("artists/bad-id").status_code == 422
     assert client.get(f"release-groups/{GROUP}?offset=-1").status_code == 422
+
+
+def test_roles_are_only_from_recording_and_performed_work_relations(client, monkeypatch):
+    recording_id = str(UUID(int=6))
+    work = {
+        "id": str(UUID(int=7)),
+        "title": "Midsummer",
+        "relations": [{"artist": DUO, "type": "writer"}],
+    }
+
+    def fetch(path, **params):
+        assert path == f"recording/{recording_id}"
+        assert "work-level-rels" in params["inc"]
+        return {
+            "id": recording_id,
+            "title": "Midsummer (Live)",
+            "artist-credit": [{"artist": DUO}],
+            "relations": [
+                {"type": "producer", "artist": SINGER, "attributes": ["additional"]},
+                {"type": "performance", "work": work},
+                {"type": "samples", "work": {**work, "id": str(UUID(int=8))}},
+            ],
+        }
+
+    monkeypatch.setattr(universe, "_fetch", fetch)
+    result = client.get(f"recordings/{recording_id}/credits").json()
+    assert [role["label"] for role in result["recording"]["credits"]] == ["producer (additional)"]
+    assert [entry["id"] for entry in result["works"]] == [work["id"]]
+    assert result["works"][0]["credits"][0]["label"] == "writer"
+
+
+def test_missing_roles_are_empty(client, monkeypatch):
+    def fetch(path, **params):
+        return {"id": GROUP, "title": "June", "artist-credit": [{"artist": SINGER}]}
+
+    monkeypatch.setattr(universe, "_fetch", fetch)
+    result = client.get(f"recordings/{GROUP}/credits").json()
+    assert result["recording"]["credits"] == []
+    assert result["works"] == []

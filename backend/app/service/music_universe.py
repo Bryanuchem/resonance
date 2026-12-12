@@ -7,10 +7,12 @@ import httpx
 
 from app.schema.music_universe import (
     Artist,
+    CreditSource,
     Discography,
     Edition,
     Editions,
     Recording,
+    RecordingCredits,
     Relationship,
     ReleaseGroup,
 )
@@ -134,3 +136,29 @@ def editions(group_id: UUID, offset: int) -> Editions:
         releases=[_edition(row) for row in data["releases"]],
         total=data["release-count"],
     )
+
+
+def _credit_source(entity: dict) -> CreditSource:
+    credits = []
+    for relation in entity.get("relations", []):
+        if not relation.get("artist"):
+            continue
+        role = relation["type"]
+        attributes = ", ".join(relation.get("attributes", []))
+        if attributes:
+            role = f"{role} ({attributes})"
+        credits.append(Relationship(artist=_artist(relation["artist"]), label=role))
+    return CreditSource(id=entity["id"], title=entity["title"], credits=credits)
+
+
+def recording_credits(recording_id: UUID) -> RecordingCredits:
+    data = _fetch(
+        f"recording/{recording_id}",
+        inc="artist-rels+work-rels+work-level-rels",
+    )
+    works = {}
+    for relation in data.get("relations", []):
+        work = relation.get("work")
+        if work and relation["type"] == "performance":
+            works[work["id"]] = _credit_source(work)
+    return RecordingCredits(recording=_credit_source(data), works=list(works.values()))

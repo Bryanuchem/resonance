@@ -2,7 +2,9 @@
 
 Open **Music Universe** to explore a fictional artist network offline. Choose
 Hollow Coast on the map, go back to Morrowfield, then open *Tidal Maps* to
-follow Fern Atlas from a recording credit. **Open demo** resets the trail.
+expand **Recording & work credits** for *Paper Moons*. Follow Fern Atlas
+from the producer credit or Nora Alder from the piano or writer credit.
+**Open demo** resets the trail.
 All demo names, releases and credits are synthetic.
 
 ## MusicBrainz search
@@ -29,6 +31,11 @@ distinct MusicBrainz identifiers. Click a credited artist to explore further.
   relationships and up to 100 release groups per page.
 - `GET /api/music-universe/release-groups/{id}?offset=0` returns up to five
   editions at a time. Expand titles on demand to request track details.
+- `GET /api/music-universe/recordings/{id}/credits` makes one lookup on demand
+  when you open an individual recording’s credits. Roles and attributes come
+  directly from MusicBrainz artist relationships. The recording and each
+  performed work have separate source links. Track billing alone does not
+  establish authorship or production, so missing roles remain empty.
 
 Filters and shared credits cover loaded groups. The order of pages comes from
 MusicBrainz. Load additional groups before drawing conclusions about an artist.

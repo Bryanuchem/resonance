@@ -269,6 +269,27 @@
     padding-left: 1.4rem;
 }
 
+.universe-roles {
+    margin-bottom: 1.25rem;
+    color: var(--mist);
+    font-size: 0.9rem;
+}
+
+.universe-roles section {
+    padding-left: 0.75rem;
+    border-left: 2px solid var(--stroke);
+    margin: 1rem 0;
+}
+
+.universe-roles b {
+    display: block;
+    color: white;
+}
+
+.universe-roles dt::first-letter {
+    text-transform: uppercase;
+}
+
 @media (max-width: 67rem) {
     .universe-map {
         grid-template-columns: minmax(0, 1fr);

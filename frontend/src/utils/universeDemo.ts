@@ -1,4 +1,4 @@
-import type { Artist, Discography, Editions, ReleaseGroup } from "../api/musicUniverse";
+import type { Artist, Discography, Editions, RecordingCredits, ReleaseGroup } from "../api/musicUniverse";
 
 const artists: Artist[] = [
     ["Morrowfield", "Alternative pop duo"],
@@ -15,6 +15,29 @@ function release(title: string, date: string, kind: string, ...credits: Artist[]
 }
 
 const [duo, coast, fern, radio, vale, elio, nora] = artists;
+
+export function demoCredits(id: string, title: string): RecordingCredits {
+    const featured = id === "demo-recording-Paper Moons";
+    return {
+        recording: {
+            id,
+            title,
+            credits: featured ? [
+                { artist: fern, label: "producer" },
+                { artist: nora, label: "instrument (piano)" },
+            ] : [],
+        },
+        works: featured ? [{
+            id: "demo-work-Paper Moons",
+            title: "Paper Moons",
+            credits: [
+                { artist: elio, label: "writer" },
+                { artist: nora, label: "writer" },
+            ],
+        }] : [],
+    };
+}
+
 const releases = [
     release("Tidal Maps", "2024-03-19", "Album", duo),
     release("Paper Moons", "2023-06-10", "Single", duo, fern),
