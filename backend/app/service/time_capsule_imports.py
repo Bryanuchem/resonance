@@ -2,7 +2,7 @@ from hashlib import file_digest
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
-from app.database.time_capsule import history_database
+from app.database.time_capsule import history_database, history_state, record_history_change
 from app.schema.time_capsule import ImportReport
 from app.service.spotify_history import HistoryArchiveError, history_members, read_history_archive
 
@@ -24,20 +24,26 @@ def downloaded_archives(downloads: Path):
             continue
 
 
-def scan_inbox(
-    inbox: Path | None,
-    database: Path,
-    approve: str | None = None,
-    downloads: Path | None = None,
-):
+def inbox_archives(inbox, downloads):
     paths = []
     if inbox is not None:
         inbox.mkdir(parents=True, exist_ok=True)
         paths.extend(sorted(inbox.glob("*")))
     if downloads is not None and downloads != inbox:
         paths.extend(downloaded_archives(downloads))
+    return paths
+
+
+def scan_inbox(
+    inbox: Path | None,
+    database: Path,
+    approve: str | None = None,
+    downloads: Path | None = None,
+) -> bool:
     with history_database(database) as connection:
-        for path in paths:
+        if history_state(connection)[1]:
+            return False
+        for path in inbox_archives(inbox, downloads):
             if path.suffix.lower() != ".zip" or not path.is_file() or path.is_symlink():
                 continue
 
@@ -47,6 +53,9 @@ def scan_inbox(
                     if approve and approve != identifier:
                         continue
                     connection.execute("BEGIN IMMEDIATE")
+                    # Clearing history may have paused imports while we were hashing this ZIP.
+                    if history_state(connection)[1]:
+                        return False
                     existing = connection.execute(
                         "SELECT report FROM history_imports WHERE id = ?", (identifier,),
                     ).fetchone()
@@ -61,13 +70,14 @@ def scan_inbox(
                     source.seek(0)
                     import_archive(connection, source, identifier, path.name, approve is not None)
                     if approve:
-                        return
+                        return True
             except OSError:
                 connection.rollback()
                 # A file may be locked or moved while being delivered. The next scan retries it.
                 continue
     if approve:
         raise ReviewUnavailable("The original archive is no longer in the inbox or Downloads.")
+    return True
 
 
 def import_archive(connection, source, identifier, filename, approve):
@@ -107,4 +117,5 @@ def import_archive(connection, source, identifier, filename, approve):
         """,
         (identifier, report.model_dump_json()),
     )
+    record_history_change(connection)
     connection.commit()

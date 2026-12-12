@@ -27,7 +27,12 @@ export interface DayMemory {
     highlight_played_ms: number;
 }
 
-export interface HistoryOverview {
+export interface HistoryStatus {
+    revision: number;
+    imports_paused: boolean;
+}
+
+export interface HistoryOverview extends HistoryStatus {
     first_day: string | null;
     last_day: string | null;
     memories: DayMemory[];
@@ -100,5 +105,31 @@ export async function scanCapsuleInbox(review?: string) {
     await request(baseUrl + "/imports/scan" + query, {
         method: "POST",
         headers: { "X-Resonance-Action": "history-import" },
+    });
+}
+
+export async function exportCapsuleHistory() {
+    const response = await request(baseUrl + "/history/export", {
+        method: "POST",
+        headers: { "X-Resonance-Action": "history-export" },
+    });
+    return response.blob();
+}
+
+export async function clearCapsuleHistory(revision: number, confirmation: string) {
+    await request(baseUrl + "/history", {
+        method: "DELETE",
+        headers: {
+            "Content-Type": "application/json",
+            "X-Resonance-Action": "history-clear",
+        },
+        body: JSON.stringify({ revision, confirmation }),
+    });
+}
+
+export async function resumeCapsuleImports(revision: number) {
+    await request(baseUrl + "/imports/resume?revision=" + revision, {
+        method: "POST",
+        headers: { "X-Resonance-Action": "history-resume" },
     });
 }

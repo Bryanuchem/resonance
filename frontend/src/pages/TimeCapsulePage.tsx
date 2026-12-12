@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 import { capsuleUrl, type HistoryFilters, type HistoryOverview, type HistoryPage } from "../api/timeCapsule";
+import { CapsuleDataControls } from "../components/CapsuleDataControls";
 import { CapsuleHistory } from "../components/CapsuleHistory";
 import { CapsuleInbox } from "../components/CapsuleInbox";
 import { CapsuleMemories } from "../components/CapsuleMemories";
-import { useCapsuleData } from "../hooks/useCapsuleData";
+import { useCapsuleData, useCapsuleUpdates } from "../hooks/useCapsuleData";
 import { formatCapsuleDate, localDate } from "../utils/capsuleDate";
 
 import "./timeCapsule.css";
@@ -28,9 +29,10 @@ export function TimeCapsulePage() {
     const active = fullHistory ? history : overview;
     const lastDay = overview?.data?.last_day;
 
-    function refresh() {
+    const refresh = useCallback(() => {
         setRevision((current) => current + 1);
-    }
+    }, []);
+    useCapsuleUpdates(overview?.data?.revision, refresh);
 
     function filterHistory(next: HistoryFilters) {
         setFilters(next);
@@ -91,7 +93,20 @@ export function TimeCapsulePage() {
                     Play counts include skips and partial plays.
                     Listening time uses actual time played.
                 </p>
-                <CapsuleInbox reports={overview?.data?.reports ?? []} onRefresh={refresh} />
+                {overview?.data?.imports_paused ? (
+                    <p>Imports are paused. Open Data controls to resume.</p>
+                ) : (
+                    <CapsuleInbox reports={overview?.data?.reports ?? []} onRefresh={refresh} />
+                )}
+                <CapsuleDataControls
+                    overview={overview?.data}
+                    onRefresh={refresh}
+                    onClear={() => {
+                        filterHistory(allHistory);
+                        setFullHistory(false);
+                        refresh();
+                    }}
+                />
             </footer>
         </div>
     );

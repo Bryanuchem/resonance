@@ -9,6 +9,62 @@ const listen = {
     skipped: false,
 };
 
+test("requires confirmation and keeps deleted plays out until imports resume", async ({ page }) => {
+    let revision = 1;
+    let paused = false;
+    let deletes = 0;
+    await page.route("**/api/time-capsule/**", async (route) => {
+        const request = route.request();
+        const url = new URL(request.url());
+        if (url.pathname.endsWith("/history") && request.method() === "DELETE") {
+            expect(request.headers()["x-resonance-action"]).toBe("history-clear");
+            expect(request.postDataJSON()).toEqual({ revision: 1, confirmation: "DELETE HISTORY" });
+            deletes++;
+            paused = true;
+            revision++;
+            return route.fulfill({ status: 204 });
+        }
+        if (url.pathname.endsWith("/imports/resume")) {
+            expect(request.headers()["x-resonance-action"]).toBe("history-resume");
+            expect(url.searchParams.get("revision")).toBe("2");
+            paused = false;
+            revision++;
+            return route.fulfill({ status: 204 });
+        }
+        return route.fulfill({ json: {
+            revision,
+            imports_paused: paused,
+            first_day: deletes ? null : "2025-12-02",
+            last_day: deletes ? null : "2025-12-02",
+            nearby_day: null,
+            memories: [],
+            reports: [],
+        } });
+    });
+
+    await page.goto("/time-capsule");
+    await page.getByText("Data controls", { exact: true }).click();
+    await expect(page.getByRole("button", { name: "Export plays" })).toBeEnabled();
+    const open = page.getByRole("button", { name: "Clear local history" });
+    const confirm = page.getByRole("button", { name: "Delete history and pause imports" });
+    const field = page.getByLabel("Type DELETE HISTORY to confirm");
+    await open.click();
+    await field.fill("DELETE");
+    await expect(confirm).toBeDisabled();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await open.click();
+    await expect(field).toHaveValue("");
+    expect(deletes).toBe(0);
+    await field.fill("DELETE HISTORY");
+    await confirm.click();
+    await expect(page.getByRole("heading", { name: "Imports are paused" })).toBeVisible();
+    await expect(page.getByText("Import inbox", { exact: true })).toHaveCount(0);
+    expect(deletes).toBe(1);
+    await page.getByRole("button", { name: "Resume imports" }).click();
+    await expect(page.getByText("Your listening history starts with an import")).toBeVisible();
+    expect(paused).toBe(false);
+});
+
 test("opens on memories and updates history after inbox review", async ({ page }) => {
     let imported = false;
     let scanCount = 0;

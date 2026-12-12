@@ -42,6 +42,65 @@ def test_day_highlight_ranks_by_plays_before_listening_time():
     assert (memory.highlight_plays, memory.highlight_played_ms, memory.streams) == (2, 70_000, 3)
 
 
+def test_private_export_confirmed_clear_and_persistent_import_pause(tmp_path, monkeypatch):
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    settings = replace(
+        time_capsule.settings,
+        history_inbox=inbox,
+        history_downloads=None,
+        history_database=tmp_path / "history.sqlite",
+    )
+    monkeypatch.setattr(time_capsule, "settings", settings)
+    archive = inbox / "history.zip"
+    write_archive(archive, [{**BASE, "ts": "2025-12-02T13:30:00Z"}])
+    client = TestClient(app, base_url="http://localhost")
+    base_url = "/api/time-capsule"
+    scan = base_url + "/imports/scan"
+    history = base_url + "/history"
+    export = history + "/export"
+    status = base_url + "/status"
+    resume = base_url + "/imports/resume"
+    headers = {"X-Resonance-Action": "history-import", "Origin": settings.frontend_origin}
+    assert client.post(scan, headers=headers).status_code == 204
+    assert client.get(status).json() == {"revision": 1, "imports_paused": False}
+    assert client.post(export, headers=headers).status_code == 403
+    headers["X-Resonance-Action"] = "history-export"
+    download = client.post(export, headers=headers)
+    assert download.json() == client.get(history).json()["listens"]
+    assert "192.0.2.1" not in download.text
+    assert download.headers["cache-control"] == "no-store"
+
+    def remove(request_headers, text="DELETE HISTORY", revision=1):
+        return client.request(
+            "DELETE", history, headers=request_headers,
+            json={"confirmation": text, "revision": revision},
+        ).status_code
+
+    assert remove(headers) == 403
+    headers["X-Resonance-Action"] = "history-clear"
+    assert remove({"X-Resonance-Action": "history-clear"}) == 422
+    assert remove({**headers, "Origin": "https://example.org"}) == 403
+    assert remove(headers, text="DELETE") == 422
+    assert remove(headers, revision=0) == 409
+    assert client.get(history).json()["streams"] == 1
+    assert remove(headers) == 204
+    assert archive.is_file()
+    assert client.get(status).json() == {"revision": 2, "imports_paused": True}
+    headers["X-Resonance-Action"] = "history-import"
+    assert client.post(scan, headers=headers).status_code == 409
+    assert not capsule_worker.scan_inbox(None, settings.history_database, downloads=inbox)
+    assert client.get(history).json()["streams"] == 0
+    overview = client.get(base_url + "/on-this-day?day=2025-12-02").json()
+    assert overview["imports_paused"] and not overview["reports"]
+    assert client.post(resume + "?revision=2", headers=headers).status_code == 403
+    headers["X-Resonance-Action"] = "history-resume"
+    assert client.post(resume + "?revision=1", headers=headers).status_code == 409
+    assert client.post(resume + "?revision=2", headers=headers).status_code == 204
+    assert capsule_worker.scan_inbox(inbox, settings.history_database)
+    assert client.get(history).json()["streams"] == 1
+
+
 def test_history_ranks_every_track_and_compares_selected_artists(tmp_path, monkeypatch):
     settings = replace(
         time_capsule.settings,

@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from app.database.time_capsule import history_database
+from app.database.time_capsule import history_database, history_state
 from app.schema.time_capsule import (
     DayMemory, HistoryOverview, HistoryPage, HistoryTotal, ImportReport, Listen,
     ListeningPeriod, MusicTotal,
@@ -35,13 +35,14 @@ def read_overview(database, selected: date, zone: ZoneInfo):
     days = set()
     matches = defaultdict(list)
     with history_database(database) as connection:
+        connection.execute("BEGIN")
+        revision, imports_paused = history_state(connection)
         rows = connection.execute("SELECT * FROM history_listens ORDER BY ended_at DESC")
         for row in rows:
-            listen = Listen.model_validate(dict(row))
-            day = listen.ended_at.astimezone(zone).date()
+            day = datetime.fromisoformat(row["ended_at"]).astimezone(zone).date()
             days.add(day)
             if (day.month, day.day) == (selected.month, selected.day):
-                matches[day].append(listen)
+                matches[day].append(Listen.model_validate(dict(row)))
 
         imports = connection.execute(
             """
@@ -65,6 +66,8 @@ def read_overview(database, selected: date, zone: ZoneInfo):
         nearby = min(days, key=distance)
 
     return HistoryOverview(
+        revision=revision,
+        imports_paused=imports_paused,
         first_day=min(days, default=None),
         last_day=max(days, default=None),
         nearby_day=nearby,
@@ -123,6 +126,7 @@ def read_history(database, start, end, zone, offset, selected_artists=()):
     streams = 0
     played_ms = 0
     with history_database(database) as connection:
+        connection.execute("BEGIN")
         available_artists = [
             row["name"] for row in connection.execute(
                 """
@@ -136,19 +140,19 @@ def read_history(database, start, end, zone, offset, selected_artists=()):
             parameters,
         )
         for row in rows:
-            item = Listen.model_validate(dict(row))
             if offset <= streams < offset + PAGE_SIZE:
-                page.append(item)
+                page.append(Listen.model_validate(dict(row)))
             streams += 1
-            played_ms += item.played_ms
-            local = item.ended_at.astimezone(zone)
-            artist = item.artist or "Unknown artist"
+            duration = row["played_ms"]
+            played_ms += duration
+            local = datetime.fromisoformat(row["ended_at"]).astimezone(zone)
+            artist = row["artist"] or "Unknown artist"
             period = (local.date(), local.hour if hourly else None, artist if selected_artists else None)
-            activity[period].add(item.played_ms)
-            months[local.date().isoformat()[:7]].add(item.played_ms)
-            artists[artist].add(item.played_ms)
-            tracks[item.title, artist].add(item.played_ms)
-            albums[item.album or "Unknown album", artist].add(item.played_ms)
+            activity[period].add(duration)
+            months[local.date().isoformat()[:7]].add(duration)
+            artists[artist].add(duration)
+            tracks[row["title"], artist].add(duration)
+            albums[row["album"] or "Unknown album", artist].add(duration)
 
     return HistoryPage(
         streams=streams,

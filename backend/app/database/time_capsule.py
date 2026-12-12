@@ -24,8 +24,31 @@ def history_database(path: Path):
                 id TEXT PRIMARY KEY,
                 report TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS history_state (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                revision INTEGER NOT NULL,
+                imports_paused INTEGER NOT NULL
+            );
         """)
         with connection:
             yield connection
     finally:
         connection.close()
+
+
+def history_state(connection):
+    row = connection.execute("SELECT revision, imports_paused FROM history_state WHERE id = 1").fetchone()
+    return (row["revision"], bool(row["imports_paused"])) if row else (0, False)
+
+
+def record_history_change(connection, *, paused=False):
+    connection.execute(
+        """
+        INSERT INTO history_state (id, revision, imports_paused)
+        VALUES (1, 1, ?)
+        ON CONFLICT(id) DO UPDATE SET
+            revision = revision + 1,
+            imports_paused = excluded.imports_paused
+        """,
+        (paused,),
+    )

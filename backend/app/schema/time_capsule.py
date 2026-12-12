@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class Listen(BaseModel):
@@ -33,7 +33,17 @@ class DayMemory(BaseModel):
     highlight_played_ms: int
 
 
-class HistoryOverview(BaseModel):
+class HistoryStatus(BaseModel):
+    revision: int
+    imports_paused: bool
+
+
+class ClearHistory(BaseModel):
+    confirmation: Literal["DELETE HISTORY"]
+    revision: int = Field(ge=0, strict=True)
+
+
+class HistoryOverview(HistoryStatus):
     first_day: date | None
     last_day: date | None
     memories: list[DayMemory]

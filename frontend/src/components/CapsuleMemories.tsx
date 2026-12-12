@@ -108,13 +108,17 @@ export function CapsuleMemories({ day, overview, onDate, onHistory }: CapsuleMem
                             <h3>
                                 {overview.first_day
                                     ? "No listens recorded for " + formatCapsuleDate(day, false)
-                                    : "Your listening history starts with an import"}
+                                    : overview.imports_paused
+                                        ? "Imports are paused"
+                                        : "Your listening history starts with an import"}
                             </h3>
                             {nearbyDay ? (
                                 <button type="button" onClick={() => onDate(nearbyDay)}>
                                     Browse {formatCapsuleDate(nearbyDay, false)}
                                 </button>
-                            ) : !overview.first_day && <p>Open the import inbox below to get started.</p>}
+                            ) : !overview.first_day && !overview.imports_paused && (
+                                <p>Open the import inbox below to get started.</p>
+                            )}
                         </div>
                     )}
                 </section>

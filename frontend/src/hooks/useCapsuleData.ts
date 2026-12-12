@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 
-import { readCapsule } from "../api/timeCapsule";
+import { readCapsule, type HistoryStatus } from "../api/timeCapsule";
 
 interface CapsuleResult<T> {
     url: string;
+    revision: number;
     data?: T;
     error?: string;
 }
@@ -14,33 +15,40 @@ export function useCapsuleData<T>(url: string | null, revision: number) {
         if (!url) return;
         const currentUrl = url;
         const controller = new AbortController();
-        let updating = false;
+        readCapsule<T>(currentUrl, controller.signal).then(
+            (data) => {
+                if (!controller.signal.aborted) setResult({ url: currentUrl, revision, data });
+            },
+            (error) => {
+                const message = error instanceof Error ? error.message : "Could not load history.";
+                if (!controller.signal.aborted) setResult({ url: currentUrl, revision, error: message });
+            },
+        );
+        return () => controller.abort();
+    }, [url, revision]);
 
-        async function refresh() {
-            if (updating) return;
-            updating = true;
+    return result?.url === url && result.revision === revision ? result : undefined;
+}
+
+export function useCapsuleUpdates(revision: number | undefined, onChange: () => void) {
+    useEffect(() => {
+        if (revision === undefined) return;
+        const controller = new AbortController();
+        async function check() {
+            if (document.hidden) return;
             try {
-                const data = await readCapsule<T>(currentUrl, controller.signal);
-                if (!controller.signal.aborted) setResult({ url: currentUrl, data });
-            } catch (error) {
-                if (!controller.signal.aborted) {
-                    const message = error instanceof Error ? error.message : "Could not load history.";
-                    setResult({ url: currentUrl, error: message });
-                }
-            } finally {
-                updating = false;
+                const status = await readCapsule<HistoryStatus>("/api/time-capsule/status", controller.signal);
+                if (!controller.signal.aborted && status.revision !== revision) onChange();
+            } catch {
+                // Preserve the loaded view during outages and retry on the next tick.
             }
         }
-
-        void refresh();
-        const timer = window.setInterval(() => void refresh(), 30_000);
-        window.addEventListener("focus", refresh);
+        const timer = window.setInterval(check, 30_000);
+        window.addEventListener("focus", check);
         return () => {
             controller.abort();
             window.clearInterval(timer);
-            window.removeEventListener("focus", refresh);
+            window.removeEventListener("focus", check);
         };
-    }, [url, revision]);
-
-    return result?.url === url ? result : undefined;
+    }, [revision, onChange]);
 }

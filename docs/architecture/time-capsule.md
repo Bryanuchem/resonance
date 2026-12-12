@@ -14,6 +14,29 @@ The API also checks the inbox on startup and every day at 04:00 while it is runn
 
 Override `RESONANCE_HISTORY_INBOX` and `RESONANCE_HISTORY_DATABASE` for native installs. Docker mounts the checkout's inbox and data directory. The database keeps music titles, album and artist names, stream-end timestamps, duration, skip status, and import reports. The importer uses digests to recognize repeated archives and streams. It omits IP addresses, device information, and unrelated ZIP members. Delete private exports manually when you no longer need them.
 
+## Data controls
+
+Open **Data controls** below the Time Capsule views. **Export plays** downloads
+`resonance-history.json`, a private JSON array of all imported plays in
+chronological order, regardless of active filters. Each entry contains the UTC
+end time, title, artist, album, played milliseconds and skip flag. Keep the
+original Spotify ZIP for reimporting. The JSON is for your own analysis.
+
+**Clear local history** requires typing `DELETE HISTORY` and pressing **Delete
+history and pause imports**. This removes all plays and import reports from the
+local database. It leaves the original files, browser downloads and Spotify
+account untouched. It does not securely erase disk sectors or backups.
+
+The same database transaction pauses inbox, Downloads and manual scans. The pause
+survives a backend restart. Move unwanted ZIPs out of both watched folders before
+choosing **Resume imports**. After resuming, the next scheduled or manual scan can
+import those files again. The controls require the configured frontend origin
+and an action-specific header. If the import revision changes while you confirm,
+review the new history before trying again.
+
+A visible Time Capsule tab checks a small revision number every 30 seconds and
+on window focus. An unchanged archive no longer triggers a full history query.
+
 ## Download an issued export
 
 For an issued direct HTTPS Spotify download URL, run:
