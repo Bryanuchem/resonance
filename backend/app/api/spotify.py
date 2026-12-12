@@ -8,6 +8,7 @@ from app.constants.spotify import (
     SESSION_TTL_SECONDS,
     SPOTIFY_LIBRARY_READ,
     SPOTIFY_LIBRARY_WRITE,
+    SPOTIFY_PLAYLIST_WRITE,
     STATE_COOKIE,
     STATE_TTL_SECONDS,
 )
@@ -41,6 +42,7 @@ async def spotify_status(response: Response, session_id: SESSION = None) -> Spot
         connected=get_session(session_id) is not None,
         can_control=can_control_playback(session_id),
         can_read_playback=can_read_playback_state(session_id),
+        can_publish=has_scope(session_id, SPOTIFY_PLAYLIST_WRITE),
         can_use_library=(
             has_scope(session_id, SPOTIFY_LIBRARY_READ)
             and has_scope(session_id, SPOTIFY_LIBRARY_WRITE)

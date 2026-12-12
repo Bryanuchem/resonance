@@ -17,6 +17,7 @@ from app.constants.spotify import (
     SPOTIFY_LIBRARY_READ,
     SPOTIFY_LIBRARY_WRITE,
     SPOTIFY_PLAYLIST_READ,
+    SPOTIFY_PLAYLIST_WRITE,
     SPOTIFY_RECENT_READ,
     SPOTIFY_PLAYBACK_STATE_SCOPE,
     SPOTIFY_READ_SCOPE,
@@ -87,6 +88,7 @@ def begin_login(
             SPOTIFY_LIBRARY_READ,
             SPOTIFY_LIBRARY_WRITE,
             SPOTIFY_PLAYLIST_READ,
+            SPOTIFY_PLAYLIST_WRITE,
             SPOTIFY_RECENT_READ,
         ])
 

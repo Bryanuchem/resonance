@@ -12,4 +12,5 @@ SESSION_TTL_SECONDS = 86400
 SPOTIFY_LIBRARY_READ = "user-library-read"
 SPOTIFY_LIBRARY_WRITE = "user-library-modify"
 SPOTIFY_PLAYLIST_READ = "playlist-read-private"
+SPOTIFY_PLAYLIST_WRITE = "playlist-modify-private"
 SPOTIFY_RECENT_READ = "user-read-recently-played"

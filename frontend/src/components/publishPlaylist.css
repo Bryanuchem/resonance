@@ -1,0 +1,32 @@
+.publish-dialog {
+    width: min(32rem, 92vw);
+    max-height: 90dvh;
+    padding: 1.5rem;
+    background: #211d22;
+    color: #f8f2ea;
+    border: 1px solid #53454f;
+    border-radius: 1.1rem;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+}
+
+.publish-dialog::backdrop {
+    background: #0c090cbc;
+}
+
+.publish-dialog h2 {
+    margin-top: 0;
+}
+
+.publish-dialog ol {
+    max-height: 36dvh;
+    overflow: auto;
+    padding-block: 0.75rem;
+    background: #171318;
+    border-radius: 0.6rem;
+}
+
+.publish-dialog :is(button, a) {
+    display: inline-block;
+    margin: 0.35rem 0.65rem 0 0;
+}

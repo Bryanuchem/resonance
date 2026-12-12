@@ -33,6 +33,7 @@ async def music_request(
     *,
     scope: str | None = None,
     params: dict | None = None,
+    body: dict | None = None,
 ) -> Any:
     if not get_session(session_id):
         raise PlaybackCommandError(401, "Reconnect Spotify to continue.")
@@ -41,7 +42,7 @@ async def music_request(
 
     url = str(httpx.URL(f"{SPOTIFY_API}{path}", params=params))
     try:
-        response = await spotify_request(session_id, method, url)
+        response = await spotify_request(session_id, method, url, body=body)
         if response.is_success:
             return response.json() if response.content else None
     except SpotifyDisconnected:

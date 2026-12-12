@@ -67,6 +67,7 @@ def test_login_reports_missing_configuration(client, monkeypatch):
         "can_control": False,
         "can_read_playback": False,
         "can_use_library": False,
+        "can_publish": False,
     }
     assert client.get(f"{AUTH}/login").status_code == 503
 
@@ -258,7 +259,7 @@ def test_extended_player_commands(client, monkeypatch, control_session, action, 
 
 
 def test_music_search_uses_development_mode_page_limit(client, monkeypatch, control_session):
-    async def send(_session_id, method, url):
+    async def send(_session_id, method, url, *, body=None):
         assert method == "GET"
         request_url = httpx.URL(url)
         assert request_url.path == "/v1/search"
@@ -280,7 +281,7 @@ def test_music_search_uses_development_mode_page_limit(client, monkeypatch, cont
 def test_transfer_rejects_a_restricted_or_stale_device(client, monkeypatch, control_session):
     control_session.token.scope += f" {SPOTIFY_PLAYBACK_STATE_SCOPE}"
 
-    async def send(_session_id, method, _url):
+    async def send(_session_id, method, _url, *, body=None):
         assert method == "GET"
         return httpx.Response(200, json={"devices": [
             {"id": "restricted", "name": "Restricted speaker", "is_restricted": True},

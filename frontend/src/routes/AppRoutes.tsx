@@ -1,38 +1,55 @@
 import { lazy, Suspense } from "react";
 
 import { RoomShell } from "../components/RoomShell";
-import { futureRooms, listeningRoom, observatory, timeCapsule } from "../navigation/rooms";
+import {
+    arcade,
+    listeningRoom,
+    musicUniverse,
+    observatory,
+    playlistStudio,
+    timeCapsule,
+} from "../navigation/rooms";
 import { ListeningRoomPage } from "../pages/ListeningRoomPage";
 import { RoomPreviewPage } from "../pages/RoomPreviewPage";
 import { TimeCapsulePage } from "../pages/TimeCapsulePage";
 
-const ObservatoryPage = lazy(async () => ({
-    default: (await import("../pages/ObservatoryPage")).ObservatoryPage,
-}));
+const pages = [
+    { ...listeningRoom, Page: ListeningRoomPage },
+    { ...timeCapsule, Page: TimeCapsulePage },
+    {
+        ...observatory,
+        Page: lazy(async () => ({
+            default: (await import("../pages/ObservatoryPage")).ObservatoryPage,
+        })),
+    },
+    {
+        ...playlistStudio,
+        Page: lazy(async () => ({
+            default: (await import("../pages/PlaylistStudioPage")).PlaylistStudioPage,
+        })),
+    },
+    {
+        ...musicUniverse,
+        Page: lazy(async () => ({
+            default: (await import("../pages/MusicUniversePage")).MusicUniversePage,
+        })),
+    },
+    { ...arcade, Page: () => <RoomPreviewPage {...arcade} /> },
+];
 
 export function AppRoutes() {
     const path = window.location.pathname.replace(/\/+$/, "") || "/";
-    const room = futureRooms.find((candidate) => candidate.path === path);
-    let page = (
-        <RoomPreviewPage
-            name="Room not found"
-            description="This address doesn’t match a room."
-        />
+    const room = pages.find((candidate) => candidate.path === path);
+
+    return (
+        <RoomShell currentPath={path}>
+            {room ? (
+                <Suspense fallback={<p className="room-content" role="status">Loading {room.name}…</p>}>
+                    <room.Page />
+                </Suspense>
+            ) : (
+                <RoomPreviewPage name="Room not found" description="This address doesn’t match a room." />
+            )}
+        </RoomShell>
     );
-
-    if (path === listeningRoom.path) {
-        page = <ListeningRoomPage />;
-    } else if (path === timeCapsule.path) {
-        page = <TimeCapsulePage />;
-    } else if (path === observatory.path) {
-        page = (
-            <Suspense fallback={<p className="room-content" role="status">Loading Observatory…</p>}>
-                <ObservatoryPage />
-            </Suspense>
-        );
-    } else if (room) {
-        page = <RoomPreviewPage {...room} />;
-    }
-
-    return <RoomShell currentPath={path}>{page}</RoomShell>;
 }
