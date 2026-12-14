@@ -1,10 +1,12 @@
 import json
 import os
 import re
+import sqlite3
 import threading
 import time
 from collections import Counter, OrderedDict, defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing, contextmanager
 from datetime import date, datetime, timezone
 from functools import lru_cache
 from pathlib import Path
@@ -130,7 +132,28 @@ def catalogue_artist(identifier):
     if not document.title or find_table(document, "Song Title") is None:
         return None
     name, suffix, _ = text(document.title).partition(" - Spotify Top Songs")
-    return KworbArtist(id=identifier, name=name) if suffix and name else None
+    if not suffix or not name:
+        return None
+    artist = KworbArtist(id=identifier, name=name)
+    with catalogue_directory() as db:
+        db.execute("INSERT OR REPLACE INTO artists VALUES (?, ?)", (identifier, name))
+    return artist
+
+
+@contextmanager
+def catalogue_directory():
+    DATA_DIRECTORY.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(DATA_DIRECTORY / "kworb-artists.sqlite3")) as db, db:
+        db.execute("CREATE TABLE IF NOT EXISTS artists (id TEXT PRIMARY KEY, name TEXT)")
+        yield db
+
+
+def known_catalogues():
+    with catalogue_directory() as db:
+        return {
+            identifier: KworbArtist(id=identifier, name=name)
+            for identifier, name in db.execute("SELECT id, name FROM artists")
+        }
 
 
 def artist_slug(name):
@@ -139,9 +162,14 @@ def artist_slug(name):
 
 def search_artists(term):
     query = term.casefold().strip()
-    matches = [artist for artist in artist_index().values() if query in artist.name.casefold()]
+    known = known_catalogues()
+    artists = known | artist_index()
+    matches = [artist for artist in artists.values() if query in artist.name.casefold()]
     slug = artist_slug(query)
-    if slug and not any(artist_slug(artist.name) == slug for artist in matches):
+    known_prefix = any(
+        artist.id in known and artist.name.casefold().startswith(query) for artist in matches
+    )
+    if slug and not known_prefix and not any(artist_slug(artist.name) == slug for artist in matches):
         # The cross-platform artist page can link catalogues omitted by the ranking.
         directory = pages.load(f"https://kworb.net/itunes/artist/{slug}.html")
         for link in directory.select("a[href]"):

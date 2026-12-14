@@ -100,6 +100,21 @@ def test_snapshot_reads_solo_streams_from_the_summary(monkeypatch):
     )
 
 
+@pytest.mark.parametrize(("name", "prefix"), [("Kidd Carder", "Kidd c"), ("Johnny Drille", "johnny dr")])
+def test_verified_catalogues_remain_searchable_by_prefix(monkeypatch, name, prefix):
+    identifier = "a" * 22
+    page = BeautifulSoup(f"""
+        <title>{name} - Spotify Top Songs</title>
+        <table><tr><th>Song Title</th></tr></table>
+    """, "html.parser")
+    monkeypatch.setattr(kworb.pages, "load", lambda _: page)
+    artist = kworb.catalogue_artist(identifier)
+    assert artist.name == name
+    monkeypatch.setattr(kworb, "artist_index", lambda: {})
+    monkeypatch.setattr(kworb.pages, "load", lambda _: pytest.fail("Unexpected directory lookup"))
+    assert kworb.search_artists(prefix) == [artist]
+
+
 def test_missing_kworb_credits_use_the_exact_spotify_recording(monkeypatch):
     track = "116H0KvKr2Zl4RPuVBruDO"
     monkeypatch.setattr(kworb_api, "settings", replace(kworb_api.settings, observatory_live_providers=True))

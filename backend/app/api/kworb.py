@@ -97,7 +97,7 @@ async def search_live_artists(q: str, session_id: str | None) -> list[KworbArtis
     if not session_id:
         raise HTTPException(
             401,
-            "No Kworb match. Connect Spotify in the Listening Room or paste a Spotify artist link.",
+            "Try the full artist name or paste a Spotify artist link. Connect Spotify for broader search.",
         )
     retry_at = kworb.spotify_release_index.retry_at(kworb.DATA_DIRECTORY)
     if retry_at:
