@@ -74,6 +74,10 @@ Shortcuts include **J** for rewind, **K** for play or pause, **L** for next, **+
 
 **On This Day** shows the most-played track for each year on the same calendar date. Listening time breaks ties. **Full History** compares listening time for two artists and ranks tracks, artists and albums by plays or time. Choose one day for an hourly view. Plays include skips and partial plays.
 
+**Listening Lab** adds a weekday/hour heatmap, period comparisons, and year/month trends for the
+top ten artists and songs. Open an artist or song for all-time ranks, repeat patterns and the
+plays behind the numbers. Choose **Fictional demo** to try it without a Spotify account.
+
 Time Capsule imports Spotify Extended Streaming History ZIPs from a private local inbox. It reports duplicate and invalid records, and lets you review a batch before importing its valid rows.
 
 **Data controls** exports your local plays as JSON. Clearing local history requires typed confirmation and pauses automatic imports. Original ZIPs remain on disk. See the [Time Capsule setup and import guide](docs/architecture/time-capsule.md) for the schedule and export downloader.

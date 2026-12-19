@@ -61,4 +61,34 @@ Rankings show every match, initially in batches of 20, and can switch between ti
 
 The chart groups local stream-end dates by day, week starting Monday, month or year. For a single date it uses local clock hours. Gaps between recorded periods show zero recorded time, which may also reflect gaps in an export. Expand the table below the chart to read values without hovering.
 
+## Listening Lab
+
+Open **Listening Lab** for habits, period comparisons, and a deeper artist or song view.
+Choose **Fictional demo** to explore without importing an archive or connecting Spotify.
+The demo is a separate, read-only dataset; it does not change personal history, exports, import
+revisions, or clear/resume state.
+
+- **Habits:** the weekday/hour heatmap sums listened time using the stream's local end
+  hour. An active day has at least one play record; streaks count consecutive active local
+  calendar days in the chosen range. First-seen listening time is time spent on each song's
+  first *recorded date* in the import; any later recorded date contributes repeat time.
+  Skip rate uses only records carrying an explicit skip flag; coverage is shown separately.
+- **Trends:** top ten artists and songs are selected once for the chosen date range and metric.
+  Year and Month change grouping, not membership. No records for a period are shown as
+  unobserved, not evidence of silence. Where a month does have recorded plays, zero for a
+  specific artist or song means none was recorded for that series in that month.
+- **Ranks:** all-time ranks are independent of the selected dates. The selected-range and
+  within-artist ranks are separate and use the selected metric. Ties use the other metric,
+  followed by a deterministic name sort. The data source provides album artist, not individual
+  featured artist credits. Songs group by exported title and album artist, across albums;
+  the same title under a different artist is separate.
+- **Song biography:** first and last seen mean first/last in imported history, not lifetime
+  first/last. Peak day/month use play count, which includes skips and partial plays. The
+  **On repeat** shelf needs at least three plays on one selected day, **Rediscovered** needs a
+  gap of at least 90 days between recorded play days in the selection, and **Long-time
+  favourites** needs plays in at least four selected months.
+- **Comparisons:** compare inclusive local date ranges. Totals are not annualized. Moves use
+  the same metric on both sides, and an artist missing in a window has no rank in that window.
+  A drill-down opens paged play rows without recalculating the summary. Exports remain private.
+
 ListenBrainz has an incremental listens endpoint for independently collected scrobbles. A future connector would need a supported capture source and explicit opt-in before syncing. ListenBrainz's Spotify connector reads the Spotify API, so routing it through ListenBrainz would still leave Spotify API provenance to resolve. Spotify's developer policy restricts analytics derived from Spotify Platform data. Scrobbles are qualified listen events and should remain separate from measured listening minutes unless the source provides actual played time. [ListenBrainz core API](https://listenbrainz.readthedocs.io/en/latest/users/api/core.html) · [ListenBrainz Spotify reader architecture](https://listenbrainz.readthedocs.io/en/latest/developers/architecture.html) · [Spotify Developer Policy](https://developer.spotify.com/policy)

@@ -1,7 +1,8 @@
 from datetime import date
+from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import APIRouter, Header, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
 
 from app.core.settings import settings
 from app.schema.time_capsule import ClearHistory, HistoryOverview, HistoryPage, HistoryStatus
@@ -10,6 +11,7 @@ from app.service.time_capsule_controls import (
     HistoryChanged, clear_history, export_history, read_status, resume_imports,
 )
 from app.service.time_capsule_imports import ReviewUnavailable, scan_inbox
+from app.service.time_capsule_insights import entity, insights, load_plays, page_plays
 
 router = APIRouter(prefix="/time-capsule", tags=["Time Capsule"])
 
@@ -90,6 +92,69 @@ def history(
         raise HTTPException(400, "Choose an end date on or after the start.")
     artists = tuple(dict.fromkeys(name.strip() for name in (artist, compare) if name.strip()))
     return read_history(settings.history_database, start, end, history_zone(zone), offset, artists)
+
+
+def insight_scope(
+    start: date | None = None,
+    end: date | None = None,
+    zone: str = "UTC",
+    demo: bool = False,
+):
+    if start and end and start > end:
+        raise HTTPException(400, "Choose an end date on or after the start.")
+    if any(day and not 1900 <= day.year <= 2100 for day in (start, end)):
+        raise HTTPException(400, "Choose dates between 1900 and 2100.")
+    return start, end, history_zone(zone), demo
+
+
+@router.get("/insights")
+def listening_insights(
+    response: Response,
+    scope=Depends(insight_scope),
+    metric: Literal["time", "plays"] = "time",
+    compare_start: date | None = None,
+    compare_end: date | None = None,
+):
+    start, end, zone, demo = scope
+    if bool(compare_start) != bool(compare_end) or (
+        compare_start and compare_end and compare_start > compare_end
+    ):
+        raise HTTPException(400, "Choose a valid comparison start and end date.")
+    response.headers["Cache-Control"] = "no-store"
+    return insights(
+        load_plays(settings.history_database, zone, demo), start, end, metric, compare_start, compare_end,
+    )
+
+
+@router.get("/insights/entity")
+def listening_entity(
+    response: Response,
+    artist: str = Query(min_length=1),
+    title: str | None = None,
+    scope=Depends(insight_scope),
+    metric: Literal["time", "plays"] = "time",
+):
+    start, end, zone, demo = scope
+    data = entity(load_plays(settings.history_database, zone, demo), start, end, metric, artist, title)
+    if data is None:
+        raise HTTPException(404, "No play history for that artist or song.")
+    response.headers["Cache-Control"] = "no-store"
+    return data
+
+
+@router.get("/insights/plays")
+def listening_plays(
+    response: Response,
+    scope=Depends(insight_scope),
+    artist: str | None = None,
+    title: str | None = None,
+    weekday: int | None = Query(default=None, ge=0, le=6),
+    hour: int | None = Query(default=None, ge=0, le=23),
+    offset: int = Query(default=0, ge=0, le=2_147_483_647),
+):
+    start, end, zone, demo = scope
+    response.headers["Cache-Control"] = "no-store"
+    return page_plays(settings.history_database, zone, demo, start, end, artist, title, weekday, hour, offset)
 
 
 @router.post("/imports/scan", status_code=204)
