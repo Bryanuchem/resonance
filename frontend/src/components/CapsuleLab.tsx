@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Entity, Entry, Metric, Summary, Target } from "../api/capsuleInsights";
 import { label, valueLabel } from "../utils/capsuleInsights";
+import { days, ListeningHeatmap } from "./ListeningHeatmap";
 import { Trend } from "./CapsuleLabTrend";
 import { capsuleUrl, type Listen } from "../api/timeCapsule";
 import { useCapsuleData } from "../hooks/useCapsuleData";
 import { formatListeningTime } from "../utils/capsuleDate";
 import "./capsuleLab.css";
 
-const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
 const n = (value: number) => value.toLocaleString();
 const pct = (a: number, b: number) => (b ? ((100 * a) / b).toFixed(1) + "%" : "—");
 function StatCards({ items }: { items: [string, string][] }) {
@@ -627,55 +628,7 @@ export function CapsuleLab({
                                     Recorded listening time grouped by local weekday and stream-end hour.
                                     Select a cell to see its plays.
                                 </p>
-                                <div className="lab-table">
-                                    <table className="lab-heat">
-                                        <thead>
-                                            <tr>
-                                                <th scope="col">Hour</th>
-                                                {data.heatmap[0]?.map((_, i) => (
-                                                    <th scope="col" key={i}>
-                                                        {String(i).padStart(2, "0")}
-                                                    </th>
-                                                ))}
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {data.heatmap.map((row, day) => (
-                                                <tr key={day}>
-                                                    <th scope="row">{days[day]}</th>
-                                                    {row.map((ms, hour) => (
-                                                        <td key={hour}>
-                                                            <button
-                                                                type="button"
-                                                                title={formatListeningTime(ms)}
-                                                                aria-label={
-                                                                    days[day] +
-                                                                    " " +
-                                                                    hour +
-                                                                    ":00, " +
-                                                                    formatListeningTime(ms)
-                                                                }
-                                                                style={{
-                                                                    background:
-                                                                        "rgba(255,180,145," +
-                                                                        (0.08 + (0.84 * ms) / heatMax) +
-                                                                        ")",
-                                                                }}
-                                                                onClick={() =>
-                                                                    open({
-                                                                        artist: "",
-                                                                        weekday: day,
-                                                                        hour,
-                                                                    })
-                                                                }
-                                                            />
-                                                        </td>
-                                                    ))}
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
+                                <ListeningHeatmap values={data.heatmap} maximum={heatMax} onOpen={open} />
                                 <div className="lab-scale" aria-label="Heatmap scale">
                                     <small>0 min</small>
                                     <div aria-hidden="true" />

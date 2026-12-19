@@ -1,3 +1,4 @@
+import { usePanelWidth } from "../hooks/usePanelWidth";
 import { useState } from "react";
 import type { Metric, Series, Target } from "../api/capsuleInsights";
 import { label, valueLabel } from "../utils/capsuleInsights";
@@ -43,12 +44,17 @@ export function Trend({
     const maximum = Math.max(1, ...series.map((s) => Math.max(0, ...s[group].map((v) => v ?? 0))));
     const unit = metric === "plays" ? 1 : maximum >= 3600000 ? 3600000 : 60000;
     const ceiling = Math.ceil(maximum / unit / 4) * 4 || 4;
-    const labelEvery = Math.max(1, Math.ceil(periods.length / 7));
-    const x = (i: number) => (periods.length < 2 ? 420 : 70 + (i * 700) / (periods.length - 1));
+    const { ref, width } = usePanelWidth();
+    const chartWidth = Math.max(300, Math.min(width, 960));
+    const plotWidth = chartWidth - 110;
+    const ticks = Math.max(1, Math.floor(plotWidth / (group === "years" ? 52 : 84)));
+    const labelEvery = Math.ceil((periods.length - 1) / ticks) || 1;
+    const x = (i: number) =>
+        70 + plotWidth * (periods.length < 2 ? 0.5 : i / (periods.length - 1));
     const y = (v: number) => 236 - (196 * v) / (ceiling * unit);
     if (!periods.length || !series.length) return null;
     return (
-        <section className="capsule-card lab-chart">
+        <section ref={ref} className="capsule-card lab-chart">
             <h3>{heading}</h3>
             <p>
                 Top {series.length} across the selected range.{" "}
@@ -60,7 +66,7 @@ export function Trend({
                 . Gaps indicate periods outside recorded coverage.
             </p>
             <svg
-                viewBox="0 0 800 282"
+                viewBox={`0 0 ${chartWidth} 282`}
                 role="img"
                 aria-label={heading + " line chart by " + (group === "years" ? "year" : "month")}
             >
@@ -68,7 +74,7 @@ export function Trend({
                     <g key={j}>
                         <line
                             x1={70}
-                            x2={770}
+                            x2={70 + plotWidth}
                             y1={y((ceiling * unit * j) / 4)}
                             y2={y((ceiling * unit * j) / 4)}
                             stroke="#5d455a"
@@ -81,7 +87,7 @@ export function Trend({
                 {periods.map(
                     (p, i) =>
                         (i === periods.length - 1 ||
-                            (i % labelEvery === 0 && i < periods.length - 1 - labelEvery / 2)) && (
+                            (i % labelEvery === 0 && i <= periods.length - 1 - labelEvery)) && (
                             <text key={p} x={x(i)} y={266} textAnchor="middle">
                                 {p}
                             </text>
@@ -181,7 +187,7 @@ export function Trend({
                                     {series.map((s) => {
                                         const v = s[group][j];
                                         return (
-                                            <td key={label(s)}>
+                                            <td key={label(s)} data-series={label(s)}>
                                                 {v == null ? (
                                                     "—"
                                                 ) : (

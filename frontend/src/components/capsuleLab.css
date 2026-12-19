@@ -1,5 +1,6 @@
 .capsule-lab {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
     min-width: 0;
 }
@@ -104,6 +105,7 @@
     font-size: 0.8rem;
 }
 .lab-detail {
+    grid-template-columns: minmax(0, 1fr);
     display: grid;
     gap: 0.75rem;
     min-width: 0;
@@ -144,26 +146,102 @@
     border-bottom: 1px solid var(--capsule-line);
     white-space: nowrap;
 }
+.capsule-lab :is(.capsule-card, label, input, select, details, .lab-controls nav) {
+    min-width: 0;
+}
+.capsule-lab {
+    overflow-wrap: anywhere;
+    container-type: inline-size;
+}
+.lab-heat {
+    width: 100%;
+    table-layout: fixed;
+    border-spacing: 0.2rem;
+    font-size: 0.82rem;
+}
+.lab-heat + .lab-heat {
+    margin-top: 1rem;
+}
+.lab-heat th:first-child {
+    width: 3rem;
+    text-align: left;
+}
 .lab-heat td {
-    padding: 0.14rem;
-    border-bottom: 0;
+    padding: 0;
 }
 .lab-heat td button {
-    min-height: 1.75rem;
-    min-width: 1.75rem;
+    display: block;
+    width: 100%;
+    min-height: 1.9rem;
     padding: 0;
     border: none;
 }
-@media (max-width: 40rem) {
+.lab-table :is(table, tbody) {
+    display: block;
+}
+.lab-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
+.lab-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: 0.25rem 1rem;
+}
+.lab-table tbody th {
+    grid-column: 1 / -1;
+    padding-block: 1rem 0.5rem;
+}
+.lab-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    white-space: normal;
+}
+.lab-table td::before {
+    content: attr(data-series);
+}
+.lab-table td button {
+    flex-shrink: 0;
+}
+@container (max-width: 40rem) {
     .lab-filters label {
         flex: 1 1 42%;
-        min-width: 0;
+        font-size: 0.875rem;
     }
     .lab-filters input {
         width: 100%;
+        padding-inline: 0.25rem;
+    }
+    .lab-filters button {
+        flex: 1 1 auto;
+    }
+    .lab-controls nav {
+        gap: 0.25rem;
+    }
+    .lab-controls nav button {
+        padding-inline: 0.5rem;
     }
     .lab-catalog li > *:last-child {
         font-size: 0.88rem;
+    }
+    .lab-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .lab-stats .capsule-card {
+        padding: 0.7rem;
+    }
+    .lab-stats dd {
+        font-size: 1rem;
+    }
+}
+@container (max-width: 20rem) {
+    .lab-filters label {
+        flex-basis: 100%;
     }
 }
 

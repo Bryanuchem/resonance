@@ -95,6 +95,14 @@ test("fictional demo drills down from a fixed-cohort yearly chart", async ({ pag
         page.getByText("Fictional demo. Your imported history is not shown or changed."),
     ).toBeVisible();
     await expect(page.getByRole("img", { name: "Top 10 artists line chart by year" })).toBeVisible();
+    const heatmap = page.locator(".lab-heatmap");
+    for (const width of [320, 393, 768, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(heatmap.getByRole("button")).toHaveCount(168);
+        await expect.poll(() => heatmap.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+    await page.setViewportSize({ width: 375, height: 800 });
     await page.getByRole("button", { name: "Explore 2025 by month" }).first().click();
     await expect(page.getByRole("img", { name: "Top 10 artists line chart by month" })).toBeVisible();
     await page.getByRole("button", { name: "Artists", exact: true }).click();
