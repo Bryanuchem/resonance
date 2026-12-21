@@ -85,6 +85,8 @@ test("keeps the artist selection while switching from catalogue to imported hist
         await page.getByRole("button", { name: artist.name, exact: true }).click();
         const rankings = page.getByRole("region", { name: "Catalogue rankings" });
         await expect(rankings.getByRole("heading", { name: artist.name, level: 3 })).toBeVisible();
+        await expect(page.locator(".observatory-small-chart svg path").first()).toBeAttached();
+        await expect(page.getByText(/Chart unavailable/)).toHaveCount(0);
     }
     await expect(page.getByText("Tidal Maps", { exact: true }).first()).toBeVisible();
     const song = page.locator(".observatory-song").filter({ hasText: "Paper Moons" }).first();

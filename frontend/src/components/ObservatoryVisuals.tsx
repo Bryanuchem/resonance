@@ -1,42 +1,26 @@
-import { useEffect, useRef } from "react";
-import { BarChart, PieChart } from "echarts/charts";
-import { AriaComponent, GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
-import { init, use, type EChartsCoreOption } from "echarts/core";
-import { SVGRenderer } from "echarts/renderers";
-
+import { useMemo } from "react";
+import { type EChartsCoreOption } from "echarts/core";
+import { ObservatoryChart } from "./ObservatoryChart";
 import type { ArtistPerformance } from "../api/observatory";
 import { displaySong, ObservatorySong, type SongCredits } from "./ObservatorySong";
-
-use([BarChart, PieChart, AriaComponent, GridComponent, LegendComponent, TooltipComponent, SVGRenderer]);
 
 const compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
 const exact = new Intl.NumberFormat();
 const colors = ["#006f70", "#245dc1", "#a34619", "#6948a1", "#9a3d65", "#446522"];
 
 function Visual({ title, option }: { title: string; option: EChartsCoreOption }) {
-    const surface = useRef<HTMLDivElement>(null);
-    useEffect(() => {
-        if (!surface.current) return;
-        const chart = init(surface.current, undefined, { renderer: "svg" });
-        chart.setOption({
-            animation: false,
-            color: colors,
-            tooltip: { renderMode: "richText", valueFormatter: (value: number) => exact.format(value) },
-            aria: { enabled: true },
-            ...option,
-        });
-        const resize = new ResizeObserver(() => chart.resize());
-        resize.observe(surface.current);
-        return () => {
-            resize.disconnect();
-            chart.dispose();
-        };
-    }, [option]);
+    const options = useMemo(() => ({
+        animation: false,
+        color: colors,
+        tooltip: { renderMode: "richText", valueFormatter: (value: number) => exact.format(value) },
+        aria: { enabled: true },
+        ...option,
+    }), [option]);
 
     return (
         <section className="observatory-panel observatory-visual">
             <h2>{title}</h2>
-            <div className="observatory-small-chart" ref={surface} />
+            <ObservatoryChart className="observatory-small-chart" option={options} />
         </section>
     );
 }
