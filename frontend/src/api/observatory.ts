@@ -58,7 +58,9 @@ export const songLimits = ["5", "10", "15", "50", "100", "all"] as const;
 export type SongLimit = typeof songLimits[number];
 
 async function getObservatory<T>(path: string, params: URLSearchParams, signal: AbortSignal) {
-    const response = await fetch(`/api/observatory/kworb/${path}?${params}`, { signal, cache: "no-store" });
+    const query = params.toString();
+    const url = `/api/observatory/kworb/${path}${query ? `?${query}` : ""}`;
+    const response = await fetch(url, { signal, cache: "no-store" });
     if (!response.ok) {
         const error = await response.json().catch(() => null);
         const detail = typeof error?.detail === "string" ? error.detail : "Observatory data is unavailable.";

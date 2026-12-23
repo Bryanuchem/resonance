@@ -10,6 +10,16 @@ const soloSongId = "0000000000000000000002";
 const soundtrackId = "0000000000000000000003";
 const featureId = "0000000000000000000004";
 
+const sourcesPath = (url) => url.pathname === "/api/observatory/kworb/sources";
+
+// Browser CI runs the frontend only. Keep the default source lookup isolated
+// from the backend; individual scenarios can override this response.
+test.beforeEach(async ({ page }) => {
+    await page.route(sourcesPath, (route) =>
+        route.fulfill({ json: { snapshot: "kworb", history: "local", examples: [] } }),
+    );
+});
+
 test("keeps the artist selection while switching from catalogue to imported history", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     let applied;
@@ -114,7 +124,7 @@ test("keeps the artist selection while switching from catalogue to imported hist
 });
 
 test("opens on the catalogue and guides users to artist search", async ({ page }) => {
-    await page.route("**/api/observatory/kworb/sources", (route) =>
+    await page.route(sourcesPath, (route) =>
         route.fulfill({ json: { snapshot: "fictional", history: "fictional", examples: artists } }),
     );
     await page.goto("/observatory");
@@ -126,7 +136,7 @@ test("opens on the catalogue and guides users to artist search", async ({ page }
 });
 
 test("reports missing coverage when only part of the selection has history", async ({ page }) => {
-    await page.route("**/api/observatory/kworb/sources", (route) =>
+    await page.route(sourcesPath, (route) =>
         route.fulfill({ json: { snapshot: "fictional", history: "local", examples: artists } }),
     );
     await page.route("**/api/observatory/kworb/comparison?*", (route) => {
