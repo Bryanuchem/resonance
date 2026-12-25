@@ -31,6 +31,22 @@ npm run dev -- --host 127.0.0.1
 
 Open [the app](http://127.0.0.1:5173) or [the API docs](http://127.0.0.1:8000/docs). Use `127.0.0.1` throughout so the frontend and OAuth callback share the same browser session.
 
+### Install as a web app
+
+Open Resonance at its usual local address in Chrome or Edge and use the
+browser's **Install Resonance** / **Install app** option. The installed app
+uses the Orbit icon and opens in its own window. The backend and frontend
+still need to be running, and existing authentication and local database
+settings are unchanged.
+
+Installability requires a secure origin (loopback addresses such as
+`http://127.0.0.1:5173` qualify; a remote device needs HTTPS). For phone
+installation, serve both app and API from an authorized HTTPS origin and
+configure the existing OAuth callback accordingly. Do not expose a private
+history instance publicly. Installation does not enable offline playback,
+persist private history in a service-worker cache, or change any provider
+permissions. A public demo is a separate deployment decision.
+
 ### Connect Spotify
 
 1. Register a Web API app in the [Spotify developer dashboard](https://developer.spotify.com/dashboard) and add `http://127.0.0.1:8000/api/auth/spotify/callback` as the exact redirect URI.
