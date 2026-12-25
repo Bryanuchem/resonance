@@ -48,6 +48,7 @@ test("install worker intercepts only same-origin non-API navigations without cac
     assert.equal(await response, "network response");
     assert.equal(fetches[0][1].cache, "no-store");
     for (const request of [
+        { ...navigate, url: self.location.origin + "/api" },
         { ...navigate, url: self.location.origin + "/api/history" },
         { ...navigate, url: "https://example.com/private" },
         { ...navigate, method: "POST" },
