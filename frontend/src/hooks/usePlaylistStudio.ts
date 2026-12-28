@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import {
-    createDraft, demoDraft, edit, openDraft, travel,
+    createDraft, demoDraft, edit, openDraft, travel, saveNamedVersion,
     type PlaylistDraft, type Sequence, type Session,
 } from "../utils/playlist";
 import { readDrafts, writeDrafts } from "../utils/playlistStorage";
@@ -81,10 +81,10 @@ export function usePlaylistStudio() {
         select(remaining[0].draft.id);
     }
 
-    function saveVersion() {
+    function saveVersion(label: string) {
         update(({ draft, ...history }) => ({
             ...history,
-            draft: { ...draft, versions: [...draft.versions, draft.current] },
+            draft: saveNamedVersion(draft, label),
         }));
     }
 

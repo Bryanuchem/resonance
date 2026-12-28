@@ -5,11 +5,11 @@ import { spotifyLoginUrl } from "../../api/spotify";
 import { importPlaylist, isSpotifyTrack, spotifyTrack } from "../../api/studioSpotify";
 import { useMusicPage } from "../../hooks/useMusicPage";
 import { useSpotifyConnection } from "../../hooks/useSpotifyConnection";
-import { createDraft, type PlaylistDraft, type PlaylistTrack } from "../../utils/playlist";
+import { createDraft, durationLabel, type PlaylistDraft, type PlaylistTrack } from "../../utils/playlist";
 
 interface Props {
     start: (draft: PlaylistDraft, message?: string) => void;
-    add: (track: PlaylistTrack) => void;
+    add: (track: PlaylistTrack, hold?: boolean) => void;
     live: boolean;
 }
 
@@ -24,11 +24,15 @@ export function SpotifyBrowser({ start, add, live }: Props) {
 
     useEffect(() => () => request.current?.abort(), []);
 
-    function choose(item: MusicItem) {
+    function choose(item: MusicItem, hold = false) {
         const track = spotifyTrack(item);
         if (!track) return;
-        if (live) add(track);
-        else start(createDraft("New mix", "spotify", [track]));
+        if (live) add(track, hold);
+        else {
+            const draft = createDraft("New mix", "spotify", hold ? [] : [track]);
+            if (hold) draft.current.candidates = [track];
+            start(draft);
+        }
     }
 
     async function load(playlist: MusicItem) {
@@ -127,24 +131,25 @@ export function SpotifyBrowser({ start, add, live }: Props) {
             <ul className="studio-list">
                 {music.page?.items.map((item, index) => (
                     <li key={index}>
-                        {item.artwork_url && <img alt="" src={item.artwork_url} />}
+                        {item.artwork_url && item.url && <a href={item.url} target="_blank" rel="noreferrer" aria-label={"View " + item.title + " on Spotify"}><img alt="" src={item.artwork_url} /></a>}
                         <div className="studio-credit">
                             {item.url ? (
                                 <a href={item.url} target="_blank" rel="noreferrer">{item.title}</a>
                             ) : item.title}
-                            <small>{item.subtitle}</small>
+                            <small>{item.subtitle}{item.duration_ms ? " · " + durationLabel(item.duration_ms) : ""}</small>
                         </div>
                         {item.kind === "playlist" ? (
                             <button disabled={busy || !item.uri} onClick={() => void load(item)}>
                                 Import
                             </button>
                         ) : (
-                            <button
-                                disabled={busy || !isSpotifyTrack(item)}
-                                onClick={() => choose(item)}
-                            >
-                                {!isSpotifyTrack(item) ? "Unavailable" : live ? "Add" : "Start draft"}
-                            </button>
+                            <>
+                                <button disabled={busy || !isSpotifyTrack(item)} onClick={() => choose(item)}>
+                                    {!isSpotifyTrack(item) ? "Unavailable" : live ? "Add" : "Start draft"}
+                                </button>
+                                {isSpotifyTrack(item) && <button disabled={busy} aria-label={"Hold " + item.title}
+                                    onClick={() => choose(item, true)}>Hold</button>}
+                            </>
                         )}
                     </li>
                 ))}

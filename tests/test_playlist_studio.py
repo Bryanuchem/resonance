@@ -95,3 +95,30 @@ def test_import_counts_unavailable_items_when_paginating(client, authorized, mon
     assert response.json()["next_offset"] == 56
     assert response.json()["skipped"] == 4
     assert [track["title"] for track in response.json()["items"]] == ["Rain", "Rain"]
+
+
+def test_audition_pair_requires_exactly_two_tracks_and_respects_origin(client, monkeypatch):
+    path = "/api/listening-room/music/play-sequence"
+    calls = []
+
+    async def command(session, method, url, body):
+        calls.append((session, method, url, body))
+
+    monkeypatch.setattr(music, "player_command", command)
+    assert client.post(path, json={"uris": TRACKS[:1]}).status_code == 422
+    assert client.post(path, json={"uris": TRACKS[:3]}).status_code == 422
+    assert client.post(path, json={"uris": [TRACKS[0], "spotify:album:" + PLAYLIST_ID]}).status_code == 422
+    assert client.post(path, json={"uris": TRACKS[:2]}, headers={"Origin": "https://example.org"}).status_code == 403
+    assert calls == []
+    response = client.post(path, json={"uris": list(reversed(TRACKS[:2]))})
+    assert response.status_code == 204
+    assert response.headers["cache-control"] == "no-store"
+    assert calls == [(None, "PUT", music.SPOTIFY_PLAYER_URL + "/play", {"uris": list(reversed(TRACKS[:2]))})]
+
+
+def test_music_duration_only_preserves_valid_track_duration():
+    track = {"uri": TRACKS[0], "name": "Rain", "type": "track", "duration_ms": 123456}
+    assert music.parse_item(track).duration_ms == 123456
+    for value in [None, -1, 0, "123", True, 1.5]:
+        assert music.parse_item(track | {"duration_ms": value}).duration_ms is None
+    assert music.parse_item(track | {"type": "album"}).duration_ms is None

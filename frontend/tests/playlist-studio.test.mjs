@@ -67,3 +67,72 @@ test("only local drafts persist and stale tabs cannot overwrite changes", (conte
     writeDrafts([], raw);
     assert.deepEqual(readDrafts().drafts, []);
 });
+
+test("timing is honest for missing durations and section runs remain contiguous", async () => {
+    const { timingLabel, sectionRuns, timing } = await import("../src/utils/playlist.ts");
+    const draft = demoDraft();
+    assert.equal(timingLabel(draft.current.tracks), "18:42");
+    const missing = createTrack("Unknown", "Somebody");
+    assert.equal(timingLabel([...draft.current.tracks, missing]), "18:42 + unknown");
+    assert.equal(timing([missing]).unknown, 1);
+    assert.equal(timingLabel([missing]), "—");
+    assert.deepEqual(sectionRuns(draft.current.tracks).map((run) => run.name), ["Opening", "Midnight", "Last light"]);
+});
+
+test("insert exact positions, move selections in order and move into sections atomically", async () => {
+    const { insertTrack, moveSelection, moveSelectionBy, moveToSection } = await import("../src/utils/playlist.ts");
+    const original = demoDraft().current;
+    const candidate = original.candidates[0];
+    const inserted = insertTrack(original, candidate, 1);
+    assert.equal(inserted.tracks[1].id, candidate.id);
+    assert.equal(inserted.tracks[1].section, "Opening");
+    assert.equal(inserted.candidates.length, 2);
+    const ids = [inserted.tracks[1].id, inserted.tracks[2].id];
+    const moved = moveSelectionBy(inserted, ids, 1);
+    assert.deepEqual(moved.tracks.slice(2, 4).map((track) => track.id), ids);
+    assert.deepEqual(moveSelectionBy(moved, ids, -1).tracks.map((track) => track.id), inserted.tracks.map((track) => track.id));
+    const placed = moveSelection(moved, ids, 0, "Opening");
+    assert.deepEqual(placed.tracks.slice(0, 2).map((track) => track.id), ids);
+    const sectioned = moveToSection(inserted, ids, "Last light");
+    assert.deepEqual(sectioned.tracks.slice(-2).map((track) => track.id), ids);
+    assert(sectioned.tracks.slice(-2).every((track) => track.section === "Last light"));
+    assert.equal(original.tracks.length, 5);
+});
+
+test("comparison detects occurrence identity, named snapshots and independent copies", async () => {
+    const { compareSequences, saveNamedVersion, versionDetail, duplicateDraft } = await import("../src/utils/playlist.ts");
+    const draft = demoDraft();
+    draft.versions.push(draft.current);
+    const newer = saveNamedVersion(draft, "Original", "2026-12-28T12:00:00.000Z");
+    assert.equal(versionDetail(newer, 0).label, "Version 1");
+    assert.equal(versionDetail(newer, 1).label, "Original");
+    const copy = duplicateDraft(newer);
+    assert.notEqual(copy.id, draft.id);
+    assert(copy.current.name.endsWith("(copy)"));
+    copy.current.tracks[0].note = "changed";
+    assert.notEqual(copy.current.tracks[0].note, newer.current.tracks[0].note);
+    const added = { ...draft.current.tracks[0], id: crypto.randomUUID() };
+    const changed = { ...draft.current, tracks: [draft.current.tracks[1], added, ...draft.current.tracks.slice(2)] };
+    const rows = compareSequences(changed, draft.current);
+    assert.equal(rows.filter((row) => row.status === "Added").length, 1);
+    assert.equal(rows.filter((row) => row.status === "Removed").length, 1);
+    assert.equal(rows.filter((row) => row.status === "Moved").length, 1);
+    assert.equal(compareSequences(changed, draft.current, false).filter((row) => row.status === "Added").length, 0);
+    const live = duplicateDraft(createDraft("Spotify", "spotify", [{ ...added, uri: "spotify:track:abc" }]));
+    assert.equal(live.source, "spotify");
+    assert.throws(() => importDraft(JSON.stringify(live)));
+});
+
+test("local draft import strips unknown provider metadata while preserving known local timing and names", async () => {
+    const { saveNamedVersion } = await import("../src/utils/playlist.ts");
+    const draft = saveNamedVersion(demoDraft(), "Original");
+    const payload = structuredClone(draft);
+    payload.current.tracks[0].providerPrivate = { token: "must-not-copy" };
+    payload.providerData = { token: "must-not-copy" };
+    const imported = importDraft(JSON.stringify(payload));
+    assert.equal(imported.current.tracks[0].durationMs, draft.current.tracks[0].durationMs);
+    assert.equal(imported.versionDetails[0].label, "Original");
+    assert(!JSON.stringify(imported).includes("must-not-copy"));
+    payload.current.tracks[0].uri = "spotify:track:abc";
+    assert.throws(() => importDraft(JSON.stringify(payload)));
+});
