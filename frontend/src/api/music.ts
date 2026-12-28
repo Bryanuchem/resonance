@@ -12,6 +12,7 @@ export interface MusicItem {
     url: string | null;
     artwork_url?: string | null;
     playable: boolean;
+    duration_ms?: number | null;
 }
 
 export interface MusicPage {
@@ -64,6 +65,10 @@ export function setTrackSaved(uri: string, saved: boolean) {
 
 export function playSelection(uri: string) {
     return postMusic("/music/play", { uri });
+}
+
+export function playSequence(uris: string[]) {
+    return postMusic("/music/play-sequence", { uris });
 }
 
 export function transferToDevice(deviceId: string) {

@@ -84,9 +84,9 @@ Time Capsule imports Spotify Extended Streaming History ZIPs from a private loca
 
 ## Playlist Studio
 
-Build a sequence beside a shelf of candidates. Drag or use the arrow buttons, add notes, compare two drafts or return to a saved version. Local drafts and versions live in this browser and support JSON backups.
+Build a visual sequence of tracks and sections beside a searchable candidate shelf. Drag or use accessible move controls, select tracks in groups, audition a draft, then compare and restore named versions. Local drafts and versions live in this browser and support JSON backups.
 
-Spotify drafts stay in the current tab. You can load accessible playlists, audition tracks and review the exact order before creating a new private copy. The source playlist stays intact. [Drafts and publishing](docs/architecture/playlist-studio.md)
+Spotify drafts stay in the current page session. You can load accessible playlists, explicitly request one- or two-track playback on an active device and review the exact order before creating a new private copy. The source playlist stays intact. [Drafts and publishing](docs/architecture/playlist-studio.md)
 
 ![Playlist Studio with a five-track sequence and three candidates](docs/devlog/rooms/playlist-studio.png)
 

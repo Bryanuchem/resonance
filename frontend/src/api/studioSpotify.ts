@@ -12,6 +12,8 @@ export function spotifyTrack(item: MusicItem) {
         ...createTrack(item.title, item.subtitle),
         uri: item.uri,
         artwork: item.artwork_url,
+        ...(typeof item.duration_ms === "number" && Number.isSafeInteger(item.duration_ms) && item.duration_ms > 0
+            ? { durationMs: item.duration_ms } : {}),
     };
 }
 

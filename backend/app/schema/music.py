@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -15,6 +15,7 @@ class MusicItem(BaseModel):
     url: str | None = None
     artwork_url: str | None = None
     playable: bool = True
+    duration_ms: int | None = Field(default=None, gt=0)
 
 
 class MusicPage(BaseModel):
@@ -30,3 +31,7 @@ class DeviceTransfer(BaseModel):
 class MusicSelection(BaseModel):
     uri: str = Field(pattern=r"^spotify:(track|album|artist|playlist):[A-Za-z0-9]{1,64}$")
     device_id: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class MusicSequence(BaseModel):
+    uris: list[Annotated[str, Field(pattern=r"^spotify:track:[A-Za-z0-9]{22}$")]] = Field(min_length=2, max_length=2)

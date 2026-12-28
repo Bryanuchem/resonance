@@ -5,7 +5,7 @@ from fastapi.routing import APIRoute
 
 from app.constants.spotify import SESSION_COOKIE
 from app.schema.listening_room import PlaybackDevice
-from app.schema.music import DeviceTransfer, MusicItem, MusicPage, MusicSelection, MusicSource, SearchKind
+from app.schema.music import DeviceTransfer, MusicItem, MusicPage, MusicSelection, MusicSequence, MusicSource, SearchKind
 from app.service import music
 from app.service.listening_room import PlaybackCommandError
 
@@ -78,4 +78,10 @@ async def saved_track(uri: TRACK_URI, session_id: SESSION = None) -> dict[str, b
 @router.post("/music/saved", status_code=204, dependencies=MUTATION)
 async def save_track(uri: TRACK_URI, saved: bool, session_id: SESSION = None) -> Response:
     await music.set_saved(session_id, uri, saved)
+    return Response(status_code=204)
+
+
+@router.post("/music/play-sequence", status_code=204, dependencies=MUTATION)
+async def play_sequence(selection: MusicSequence, session_id: SESSION = None) -> Response:
+    await music.play_sequence(session_id, selection.uris)
     return Response(status_code=204)

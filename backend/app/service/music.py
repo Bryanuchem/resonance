@@ -81,6 +81,8 @@ def parse_item(item: dict | None) -> MusicItem | None:
         subtitle=artists,
         url=(item.get("external_urls") or {}).get("spotify"),
         artwork_url=images[0].get("url") if images else None,
+        duration_ms=item["duration_ms"] if kind == "track" and type(item.get("duration_ms")) is int
+        and item["duration_ms"] > 0 else None,
         playable=(
             kind != "episode"
             and item.get("is_playable") is not False
@@ -181,3 +183,7 @@ async def set_saved(session_id: str | None, uri: str, saved: bool) -> None:
         session_id, "PUT" if saved else "DELETE", "/me/library",
         scope=SPOTIFY_LIBRARY_WRITE, params={"uris": uri},
     )
+
+
+async def play_sequence(session_id: str | None, uris: list[str]) -> None:
+    await player_command(session_id, "PUT", f"{SPOTIFY_PLAYER_URL}/play", {"uris": uris})
