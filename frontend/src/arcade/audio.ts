@@ -67,7 +67,7 @@ export class ClipPlayer {
         this.context = undefined;
     }
 
-    async play(recording: Recording, seconds: number, seed: number): Promise<void> {
+    async play(recording: Recording, seconds: number, seed: number, anchorSeconds?: number): Promise<void> {
         this.stop();
         const generation = this.generation;
         const context = this.context ??= new AudioContext();
@@ -80,7 +80,8 @@ export class ClipPlayer {
             if (!buffer && recording.melody) buffer = synthesize(context, recording.melody);
             if (generation !== this.generation) return;
             if (!buffer) throw new Error("No recording available.");
-            const offset = audibleOffset(buffer, seconds, seed);
+            const anchor = Math.max(seconds, Math.min(anchorSeconds ?? seconds, buffer.duration));
+            const offset = audibleOffset(buffer, anchor, seed);
             this.cached = { recording, buffer };
             const source = context.createBufferSource();
             source.buffer = buffer;

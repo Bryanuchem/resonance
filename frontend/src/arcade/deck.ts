@@ -1,3 +1,5 @@
+import { artistPacks, communityPack } from "./chartData.ts";
+import { historicalChartQuestions, questionsForPack } from "./chartPacks.ts";
 import { chartQuestions } from "./charts.ts";
 import { eligibleRecordings } from "./library.ts";
 import { randomSource, shuffled } from "./random.ts";
@@ -25,7 +27,7 @@ function audioQuestions(game: Game, pool: Recording[], random: () => number) {
             label.toLowerCase() !== answer.toLowerCase());
         cards.push({
             game, answer, recording,
-            id: "clip-" + recording.id,
+            id: game + "-clip-" + recording.id,
             category: game,
             prompt: byArtist ? "Who made this track?" : "Which track is playing?",
             choices: shuffled([answer, ...shuffled(distractors, random).slice(0, 3)], random),
@@ -37,19 +39,38 @@ function audioQuestions(game: Game, pool: Recording[], random: () => number) {
     return cards;
 }
 
-export function buildDeck({ game, seed, rounds, recordings, filters }: DeckOptions): Question[] {
+export function buildDeck(options: DeckOptions): Question[] {
+    const { game, seed, rounds, recordings, filters, knowledgePack, fromYear, toYear,
+        difficulty, chartMode = "Community listens", importedChart, partyGames, artistChart } = options;
     if (!Number.isInteger(rounds) || rounds < 1) throw new Error("Choose a positive round count.");
     const random = randomSource(seed);
     const pool = eligibleRecordings(recordings, filters);
     const draw = (type: Game) => {
-        if (type === "Chart Wars") return chartQuestions(random);
-        if (type === "Music IQ") return releaseQuestions(random);
+        if (type === "Chart Wars") {
+            if (chartMode === "Practice chart") return chartQuestions(random);
+            if (chartMode === "Historical positions") return historicalChartQuestions(random, fromYear, toYear);
+            if (chartMode === "Imported snapshot") {
+                if (!importedChart) throw new Error("Import an independently sourced chart snapshot first.");
+                return questionsForPack(importedChart, random, difficulty);
+            }
+            if (chartMode === "Artist catalogue") {
+                const pack=artistPacks.find(p=>p.id===artistChart)??artistPacks[0];
+                return questionsForPack({...pack,rows:[...pack.rows]},random,difficulty);
+            }
+            return questionsForPack({...communityPack, rows: [...communityPack.rows]}, random, difficulty);
+        }
+        if (type === "Music IQ") return releaseQuestions(random, knowledgePack, fromYear, toYear, difficulty);
         return audioQuestions(type, pool, random);
     };
     const cards: Question[] = [];
     if (game === "Party Mix") {
-        const groups = ["Music IQ", "Chart Wars", "Name That Tune"] as const;
-        const piles = groups.map((type) => shuffled(draw(type), random));
+        const groups: Game[] = [...new Set(partyGames ?? ["Music IQ", "Chart Wars", "Name That Tune"])].filter((type): type is Game => type !== "Party Mix" && type !== "Music Auction");
+        if (!groups.length) throw new Error("Choose at least one party category.");
+        const piles = groups.map((type) => {
+            const questions = draw(type);
+            if (!questions.length) throw new Error("No eligible rounds for " + type + ". Widen its pool or remove it from the mix.");
+            return shuffled(questions,random);
+        });
         while (piles.some((pile) => pile.length)) {
             for (const pile of shuffled(piles, random)) {
                 const next = pile.pop();

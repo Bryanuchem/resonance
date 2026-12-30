@@ -94,7 +94,7 @@ test("host correction and leaderboard use immutable outcomes, speed and matching
     assert.equal(profiles([session]).length, 2);
     const [leader] = leaderboard([session, session], session.settings);
     assert.equal(leader.bestStreak, 2);
-    assert.equal(leader.opponents.get("Mina").wins, 2);
+    assert.equal(leader.opponents.get("0").wins, 2);
 });
 
 test("co-op pools points and auction bids must decrease before the round", () => {
@@ -137,4 +137,12 @@ test("last player standing reinstates all after a shared miss and awards the sur
     assert.equal(final.phase, "final");
     assert.equal(standings(final)[1].out, true);
     assert.equal(summarize(final).results.find((item) => item.win).name, "Jae");
+});
+
+test("leaderboard never combines different data or audio pools", () => {
+    const first = {...rules, poolKey:"scope-a", mode:"Solo", method:"Turns", steals:false};
+    const next = {...first,poolKey:"scope-b"};
+    const session = summarize(createMatch(first,[players[0]],questions));
+    assert.equal(leaderboard([session],next).length,0);
+    assert.equal(leaderboard([session],first).length,1);
 });

@@ -1,0 +1,15 @@
+{
+  "id": "fictional-chart-example",
+  "name": "Fictional chart — example only",
+  "metric": "plays",
+  "from": "2026-01-01",
+  "to": "2026-01-07",
+  "retrieved": "2026-01-08",
+  "sourceUrl": "https://example.com/",
+  "rows": [
+    {"id":"demo-one","artist":"Fictional Artist A","title":"Track One","value":1500},
+    {"id":"demo-two","artist":"Fictional Artist B","title":"Track Two","value":1200},
+    {"id":"demo-three","artist":"Fictional Artist C","title":"Track Three","value":950},
+    {"id":"demo-four","artist":"Fictional Artist D","title":"Track Four","value":700}
+  ]
+}

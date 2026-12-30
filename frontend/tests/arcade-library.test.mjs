@@ -101,3 +101,63 @@ test("buzz during decode cancels delayed playback", async (t) => {
     assert.equal(started, 0);
     player.dispose();
 });
+
+import { communityPack, historicalRanks } from "../src/arcade/chartData.ts";
+import { historicalChartQuestions, questionsForPack, validatePack } from "../src/arcade/chartPacks.ts";
+import { releaseQuestions } from "../src/arcade/releases.ts";
+import { randomSource } from "../src/arcade/random.ts";
+import { id3Metadata, stableFileId } from "../src/arcade/localProvider.ts";
+
+test("real chart packs retain provenance and never substitute missing or tied facts", () => {
+    assert.equal(communityPack.rows.length, 49);
+    assert.ok(historicalRanks.every(x=>x.reference.includes("billboard.com")));
+    const pack = validatePack(communityPack);
+    const qs = questionsForPack(pack, randomSource(7));
+    assert.ok(qs.length >= 100);
+    assert.ok(qs.every(q=>q.source.includes(pack.from) && q.sourceUrl === pack.sourceUrl && q.choices.includes(q.answer)));
+    assert.throws(()=>validatePack({...pack,rows:[...pack.rows,pack.rows[0]]}),/Duplicate/);
+    assert.throws(()=>validatePack({...pack,sourceUrl:"javascript:alert(1)"}),/source/);
+    assert.throws(()=>validatePack({...pack,rows:[{...pack.rows[0],value:null},...pack.rows.slice(1)]}),/valid observed/);
+    const flat = {...pack,rows:pack.rows.map(r=>({...r,value:5}))};
+    assert.ok(questionsForPack(flat,randomSource(1)).every(q=>q.category==="Guess the count"));
+    const dated = historicalChartQuestions(randomSource(1),2011,2011);
+    assert.ok(dated.length>0 && dated.every(q=>(q.source.includes("2011") || q.choices.every(choice=>choice.includes("2011"))) && q.sourceUrl.startsWith("https://www.wikidata.org/wiki/")));
+    assert.equal(historicalChartQuestions(randomSource(1),2027,2027).length,0);
+});
+
+test("expanded knowledge catalogue respects era, artist collection and choice uniqueness across seeds", () => {
+    for(let seed=0;seed<100;seed++) {
+        for (const difficulty of ["Easy","Medium","Hard","Expert","Chaos"]) {
+            const deck = releaseQuestions(randomSource(seed),"Afrobeats & Afropop",2010,2026,difficulty);
+            assert.ok(deck.length>=25);
+            assert.equal(new Set(deck.map(q=>q.id)).size,deck.length);
+            assert.ok(deck.every(q=>q.choices.includes(q.answer)&&new Set(q.choices).size===q.choices.length));
+        }
+    }
+    const full = releaseQuestions(randomSource(1));
+    assert.ok(full.length>=70);
+    assert.ok(full.some(q=>q.source.startsWith("Wikidata")));
+});
+
+test("Party Mix observes selected categories and dated snapshot choice", () => {
+    const deck=buildDeck({...settings,game:"Party Mix",partyGames:["Music IQ","Chart Wars"],chartMode:"Historical positions"});
+    assert.ok(deck.every(q=>["Music IQ","Chart Wars"].includes(q.game)));
+    assert.ok(deck.some(q=>q.game==="Chart Wars"&&q.source.includes("Billboard")));
+    assert.throws(()=>buildDeck({...settings,game:"Party Mix",partyGames:[]}),/category/);
+    assert.throws(()=>buildDeck({...settings,game:"Chart Wars",chartMode:"Imported snapshot"}),/Import/);
+    assert.throws(()=>buildDeck({...settings,game:"Music IQ",knowledgePack:"Afrobeats & Afropop",fromYear:1990,toYear:1990}),/eligible rounds/);
+});
+
+test("local ID3 tags are bounded and content identity does not depend on filename", async () => {
+    const enc=new TextEncoder();
+    function frame(key,value) {
+        const payload=enc.encode(value);
+        return new Uint8Array([...enc.encode(key),0,0,0,payload.length+1,0,0,3,...payload]);
+    }
+    const data=[...frame("TIT2","Test track"),...frame("TPE1","Test artist"),...frame("TDRC","2020")];
+    const bytes=new Uint8Array([...enc.encode("ID3"),4,0,0,0,0,0,data.length,...data]);
+    assert.deepEqual(id3Metadata(bytes),{title:"Test track",artist:"Test artist",year:2020});
+    assert.deepEqual(id3Metadata(new Uint8Array([1,2,3])),{});
+    assert.equal(await stableFileId(new File(["abc"],"A.mp3")),await stableFileId(new File(["abc"],"B.mp3")));
+    assert.notEqual(await stableFileId(new File(["abc"],"A.mp3")),await stableFileId(new File(["def"],"A.mp3")));
+});

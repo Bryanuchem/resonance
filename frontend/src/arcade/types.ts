@@ -19,6 +19,7 @@ export interface Recording {
     year: number | null;
     source: string;
     file?: File;
+    duration?: number;
     melody?: number[];
     favourite?: boolean;
     plays?: number;
@@ -38,6 +39,7 @@ export interface Question {
     sourceUrl?: string;
     hint: string;
     recording?: Recording;
+    chartEvidence?: { metric: "positions" | "community listens" | "plays"; rows: { label: string; value: number; sourceUrl?: string }[] };
 }
 
 export interface PoolFilters {
@@ -58,4 +60,12 @@ export interface DeckOptions {
     seed: number;
     recordings: Recording[];
     filters?: PoolFilters;
+    knowledgePack?: import("./releases").KnowledgePack;
+    fromYear?: number;
+    toYear?: number;
+    difficulty?: Difficulty;
+    chartMode?: "Historical positions" | "Community listens" | "Artist catalogue" | "Practice chart" | "Imported snapshot";
+    artistChart?: string;
+    importedChart?: import("./chartPacks").ChartPack;
+    partyGames?: Game[];
 }

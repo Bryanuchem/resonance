@@ -23,7 +23,7 @@ function tone(frequency, name) {
     return { name, mimeType: "audio/wav", buffer: samples };
 }
 
-test("an invalid recording never starts the clock or takes a player's turn", async ({ page }) => {
+test("silent recordings are rejected before a match and do not replace the existing library", async ({ page }) => {
     await page.goto("/standalone.html");
     const button = (name) => page.getByRole("button", { name, exact: true });
     await button("One Second Challenge").click();
@@ -31,15 +31,10 @@ test("an invalid recording never starts the clock or takes a player's turn", asy
         tone(0, "Aster - Silence.wav"),
         tone(0, "Blue - Quiet.wav"),
     ]);
-    await page.getByLabel("Player 1 name").fill("Indigo");
-    await page.getByLabel("Rounds", { exact: true }).selectOption("1");
-    await button("Start game").click();
-    await button("Play 1s clip").click();
-    await expect(page.getByRole("alert")).toContainText("timer has not started");
+    await expect(page.getByText("No playable audio found. Your current selection is unchanged.")).toBeVisible();
+    await expect(page.getByText("Original demo tunes")).toBeVisible();
+    await expect(page.getByText("12 of 12 selected")).toBeVisible();
     await expect(page.getByRole("progressbar")).toHaveCount(0);
-    await button("Replace unavailable clip").click();
-    await expect(button("Play 1s clip")).toBeVisible();
-    await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
 test("standalone game plays local clips and retains the result without an API", async ({ page }) => {

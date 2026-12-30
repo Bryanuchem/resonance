@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
 import { ClipPlayer } from "./audio";
-import { demoRecordings, eligibleRecordings, localRecordings } from "./library";
+import { demoRecordings, eligibleRecordings } from "./library";
+import { LocalRecordingProvider } from "./localProvider";
 import { applyNotes } from "./metadata";
 import type { PoolFilters, Recording } from "./types";
 
@@ -17,6 +18,7 @@ const periodFields = [
 export interface LibraryState {
     pool: Recording[];
     filters: PoolFilters;
+    scanning?: boolean;
 }
 
 interface LibraryProps {
@@ -28,10 +30,16 @@ interface LibraryProps {
 
 export function ArcadeLibrary({ library, setLibrary, recordings, onChange }: LibraryProps) {
     const { pool, filters } = library;
+    const latestPool = useRef(library);
+    latestPool.current=library;
     const [message, setMessage] = useState("");
     const [player] = useState(() => new ClipPlayer());
     const input = useRef<HTMLInputElement>(null);
     const manifest = useRef<HTMLInputElement>(null);
+    const folder = useRef<HTMLInputElement>(null);
+    const [scanning, setScanning] = useState("");
+    const scanGeneration = useRef(0);
+    useEffect(()=>{folder.current?.setAttribute("webkitdirectory",""); return ()=>{scanGeneration.current++; if(latestPool.current.scanning)setLibrary({pool:latestPool.current.pool,filters:latestPool.current.filters});};},[]);
     const demo = pool[0]?.melody !== undefined;
     const artists = [...new Set(pool.map((track) => track.artist).filter(Boolean))].sort();
     const genres = [...new Set(pool.map((track) => track.genre).filter(Boolean))].sort();
@@ -41,27 +49,38 @@ export function ArcadeLibrary({ library, setLibrary, recordings, onChange }: Lib
 
     function update(items: Recording[], next: PoolFilters) {
         player.stop();
-        setLibrary({ pool: items, filters: next });
+        latestPool.current={pool:items,filters:next};
+        setLibrary(latestPool.current);
         onChange(eligibleRecordings(items, next));
         setMessage("");
     }
 
-    function load(files: File[]) {
-        const tracks = localRecordings(files);
-        if (!tracks.length) {
-            setMessage("Choose audio files such as MP3 or WAV. Your current selection is unchanged.");
-            return;
-        }
-        update(tracks, {});
-        if (tracks.length < files.length) {
-            setMessage((files.length - tracks.length) + " duplicates or unsupported files skipped.");
-        }
+    async function load(files: File[]) {
+        const token = ++scanGeneration.current;
+        setScanning("Checking files…");
+        setLibrary({...library, scanning:true});
+        player.stop();
+        try {
+            const provider = new LocalRecordingProvider();
+            const {tracks,skipped} = await provider.prepare(files,(done,total)=>{
+                if(token===scanGeneration.current) setScanning(`Checking ${done} of ${total} files…`);
+            },()=> token!==scanGeneration.current);
+            if(token!==scanGeneration.current) return;
+            if (!tracks.length) {
+                setMessage("No playable audio found. Your current selection is unchanged.");
+                return;
+            }
+            update(tracks,{});
+            setMessage(`${tracks.length} playable tracks${skipped ? ` · ${skipped} duplicates, unsupported, short or silent files skipped` : ""}.`);
+        } catch {
+            if(token===scanGeneration.current)setMessage("The browser could not prepare these local files.");
+        } finally {if(token===scanGeneration.current){setScanning("");setLibrary({pool:latestPool.current.pool, filters:latestPool.current.filters});}}
     }
 
     async function preview(track: Recording) {
         setMessage("");
         try {
-            await player.play(track, 5, 42);
+            await player.play(track, Math.min(5,track.duration??5), 42);
         } catch (error) {
             setMessage(error instanceof Error ? error.message : "Could not play this clip.");
         }
@@ -84,10 +103,12 @@ export function ArcadeLibrary({ library, setLibrary, recordings, onChange }: Lib
             <div className="arcade-pool-line">
                 <strong>{demo ? "Original demo tunes" : "Local recordings"}</strong>
                 <span>{recordings.length} of {pool.length} selected</span>
-                {!demo && <button type="button" onClick={() => update(demoRecordings, {})}>
+                {!demo && <button type="button" disabled={!!scanning} onClick={() => update(demoRecordings, {})}>
                     Use demo
                 </button>}
-                <button type="button" onClick={() => input.current?.click()}>Choose audio files</button>
+                <button type="button" disabled={!!scanning} onClick={() => input.current?.click()}>Choose audio files</button>
+                <button type="button" disabled={!!scanning} onClick={()=>folder.current?.click()}>Choose folder</button>
+                <input ref={folder} hidden type="file" multiple aria-label="Local audio folder" onChange={({target})=>{if(target.files?.length)void load([...target.files]);target.value="";}}/>
                 <input
                     ref={input}
                     hidden
@@ -96,16 +117,18 @@ export function ArcadeLibrary({ library, setLibrary, recordings, onChange }: Lib
                     multiple
                     aria-label="Local audio files"
                     onChange={({ target }) => {
-                        if (target.files?.length) load([...target.files]);
+                        if (target.files?.length) void load([...target.files]);
                         target.value = "";
                     }}
                 />
             </div>
             <p>
                 {demo && "Practise these fictional tunes before you play. "}
-                Choose permitted files named Artist - Title. Audio stays in this tab.
+                Choose permitted local audio files or a folder. MP3 tags are read when available; other formats use Artist - Title names. Audio stays in this tab.
             </p>
-            {message && <p role="alert">{message}</p>}
+            {scanning && <div className="arcade-pool-line"><p role="status">{scanning}</p>
+                <button type="button" onClick={()=>{scanGeneration.current++;setScanning("");setLibrary({pool,filters});setMessage("Scan cancelled. Current library unchanged.");}}>Cancel scan</button>
+            </div>}{message && <p role="status">{message}</p>}
             <details onToggle={(event) => { if (!event.currentTarget.open) player.stop(); }}>
                 <summary>Practise clips & filter the pool</summary>
                 {!demo && (
@@ -125,10 +148,10 @@ export function ArcadeLibrary({ library, setLibrary, recordings, onChange }: Lib
                                 target.value = "";
                             }}
                         />
-                        <button type="button" onClick={() => manifest.current?.click()}>Load track notes</button>
+                        <button type="button" disabled={!!scanning} onClick={() => manifest.current?.click()}>Load track notes</button>
                     </>
                 )}
-                <div className="arcade-pool-line">
+                <fieldset disabled={!!scanning} className="arcade-pool-line">
                     <label>Artist
                         <select
                             value={filters.artist ?? ""}
@@ -150,18 +173,18 @@ export function ArcadeLibrary({ library, setLibrary, recordings, onChange }: Lib
                         </label>
                     )}
                     {years.length > 0 && (
-                        <label>Released
-                            <select
-                                value={filters.fromYear ?? ""}
-                                onChange={(event) => {
-                                    const year = Number(event.target.value) || undefined;
-                                    update(pool, { ...filters, fromYear: year, toYear: year });
-                                }}
-                            >
-                                <option value="">Any year</option>
-                                {years.map((year) => <option key={year}>{year}</option>)}
-                            </select>
-                        </label>
+                        <>
+                            <label>From year
+                                <select value={filters.fromYear ?? ""} onChange={e=>update(pool,{...filters,fromYear:Number(e.target.value)||undefined})}>
+                                    <option value="">Any</option>{years.map(year=><option key={year}>{year}</option>)}
+                                </select>
+                            </label>
+                            <label>Through year
+                                <select value={filters.toYear ?? ""} onChange={e=>update(pool,{...filters,toYear:Number(e.target.value)||undefined})}>
+                                    <option value="">Any</option>{years.map(year=><option key={year}>{year}</option>)}
+                                </select>
+                            </label>
+                        </>
                     )}
                     {pool.some((track) => track.plays !== undefined || track.favourite) && (
                         <label>{demo ? "Demo familiarity" : "Familiarity"}
@@ -178,9 +201,9 @@ export function ArcadeLibrary({ library, setLibrary, recordings, onChange }: Lib
                         </label>
                     )}
                     <button type="button" onClick={() => update(pool, {})}>Reset filters</button>
-                </div>
+                </fieldset>
                 {pool.some((track) => track.discovered || track.lastPlayed) && (
-                    <div className="arcade-pool-line">
+                    <fieldset disabled={!!scanning} className="arcade-pool-line">
                         {periodFields.map(([field, label]) => (
                             <label key={field}>{label}
                                 <input
@@ -190,16 +213,16 @@ export function ArcadeLibrary({ library, setLibrary, recordings, onChange }: Lib
                                 />
                             </label>
                         ))}
-                    </div>
+                    </fieldset>
                 )}
                 {recordings.length === 0 && <p>No matches. Widen your filters to add tracks.</p>}
                 <ul>
                     {recordings.map((track) => (
                         <li key={track.id}>
-                            <button type="button" onClick={() => void preview(track)}>
+                            <button type="button" disabled={!!scanning} onClick={() => void preview(track)}>
                                 ▶ {track.title}
                             </button>
-                            <span>{track.artist}</span>
+                            <span>{track.artist}{track.duration ? " · "+ Math.floor(track.duration/60)+":"+String(Math.floor(track.duration%60)).padStart(2,"0"):""}</span>
                         </li>
                     ))}
                 </ul>

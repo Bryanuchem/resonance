@@ -1,5 +1,6 @@
 import { hasNext, isPassing, leaders, standings } from "./match.ts";
 import { target } from "./scores.ts";
+import type { Question } from "./types";
 import type { Match } from "./match";
 
 export function ScoreStrip({ match }: { match: Match }) {
@@ -22,6 +23,23 @@ interface RevealProps {
     advance: () => void;
 }
 
+export function ChartEvidence({evidence}:{evidence:NonNullable<Question["chartEvidence"]>}) {
+    const positions=evidence.metric==="positions";
+    const max=Math.max(1,...evidence.rows.map(r=>r.value));
+    return <figure className="arc-chart-reveal" aria-label="Chart evidence">
+        <figcaption>{positions ? "Recorded chart positions" : "Recorded "+evidence.metric}</figcaption>
+        {evidence.rows.map(row=>{
+            const width=positions? Math.max(5,101-row.value):Math.max(2,row.value/max*100);
+            return <div className="arc-chart-row" key={row.label}>
+                <div>{row.sourceUrl ? <a href={row.sourceUrl} target="_blank" rel="noreferrer">{row.label}</a> : <span>{row.label}</span>}
+                    <strong>{positions?"#":""}{row.value.toLocaleString("en-US")}</strong></div>
+                <div className="arc-chart-track" aria-hidden="true"><i style={{width:width+"%"}}/></div>
+            </div>;
+        })}
+        <small>{positions?"Lower position numbers rank higher.":"Values in the selected snapshot."}</small>
+    </figure>;
+}
+
 export function Reveal({ match, toggle, advance }: RevealProps) {
     const question = match.deck[match.index];
     const players = match.sides.flatMap((side) => side.players);
@@ -31,6 +49,7 @@ export function Reveal({ match, toggle, advance }: RevealProps) {
             <span className="arc-label">The answer</span>
             <h2>{question.answer}</h2>
             <p>{question.explanation}</p>
+            {question.chartEvidence && <ChartEvidence evidence={question.chartEvidence}/>}
             <p className="arc-note">
                 {question.sourceUrl ? (
                     <a href={question.sourceUrl} target="_blank" rel="noreferrer">

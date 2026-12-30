@@ -67,8 +67,8 @@ export function Leaderboard({ sessions, settings, update }: Props) {
                         {entry.best && ` · Most correct in ${entry.best}`}
                         {Number.isFinite(entry.fastest) && ` · Fastest ${(entry.fastest / 1000).toFixed(1)}s`}
                     </p>
-                    {[...entry.opponents.entries()].map(([name, record]) => (
-                        <p key={name}>vs {name} · {record.wins} wins · {record.losses} losses</p>
+                    {[...entry.opponents.entries()].map(([id, record]) => (
+                        <p key={id}>vs {record.name} · {record.wins} wins · {record.losses} losses</p>
                     ))}
                     <button onClick={() => clear(entry.id)}>Delete player</button>
                 </details>
