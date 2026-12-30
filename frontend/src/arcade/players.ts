@@ -18,6 +18,13 @@ export interface Settings {
     steals: boolean;
     speed: boolean;
     seed: number;
+    knowledgePack?: import("./releases").KnowledgePack;
+    fromYear?: number;
+    toYear?: number;
+    chartMode?: import("./types").DeckOptions["chartMode"];
+    partyGames?: Game[];
+    artistChart?: string;
+    poolKey?: string;
 }
 
 export interface Player {

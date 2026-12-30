@@ -1,5 +1,6 @@
+import { verifiedAlbums } from "./catalogueData.ts";
 import { shuffled } from "./random.ts";
-import type { Question } from "./types";
+import type { Question, Difficulty } from "./types";
 
 // MusicBrainz release groups, core data (CC0). Snapshot 2026-12-12.
 // Retain only the release year, not the date of a particular regional edition.
@@ -27,20 +28,33 @@ const releases: [string, string, number, string][] = [
     ["Drake", "Views", 2016, "4aaaa715-df17-43b8-987e-04b54ec4a697"],
 ];
 
-export function releaseQuestions(random: () => number): Question[] {
-    const artists = [...new Set(releases.map(([name]) => name))];
-
-    return releases.map(([artist, title, year, id]) => {
+export const knowledgePacks = ["All music", "Afrobeats & Afropop", "R&B & Pop", "Hip-hop"] as const;
+export type KnowledgePack = typeof knowledgePacks[number];
+const groups: Record<Exclude<KnowledgePack, "All music">, string[]> = {
+    "Afrobeats & Afropop": ["Davido", "Tems", "Wizkid", "Burna Boy", "Olamide", "Tiwa Savage", "Asake", "Rema"],
+    "R&B & Pop": ["The Weeknd", "Rihanna", "Usher", "Adele", "Taylor Swift"],
+    "Hip-hop": ["Drake", "Kendrick Lamar", "Olamide"],
+};
+const normalize = (v: string) => v.normalize("NFKC").toLowerCase();
+const catalogue = [...releases, ...verifiedAlbums.filter(([artist,title]) => !releases.some(([a,t]) => normalize(a)===normalize(artist) && normalize(t)===normalize(title)))];
+export function releaseQuestions(random: () => number, pack: KnowledgePack = "All music", fromYear?: number, toYear?: number, difficulty: Difficulty = "Medium"): Question[] {
+    const selected = catalogue.filter(([artist,,year]) => (pack === "All music" || groups[pack].includes(artist))
+        && (!fromYear || year >= fromYear) && (!toYear || year <= toYear));
+    const artists = [...new Set(catalogue.map(([name]) => name))];
+    return selected.map(([artist, title, year, id]) => {
         const others = shuffled(artists.filter((name) => name !== artist), random);
-        const alternatives = shuffled(releases.filter(([name]) => name !== artist), random);
+        const alternatives = shuffled(catalogue.filter(([name, other]) => name !== artist && normalize(other) !== normalize(title)), random);
+        const nearbyArtists = others.filter(a => selected.some(([name]) => name === a));
+        if (difficulty !== "Easy" && nearbyArtists.length >= 3) others.splice(0, others.length, ...nearbyArtists);
+        const releaseSource = id.startsWith("Q") ? "Wikidata · album metadata" : "MusicBrainz · release group";
         const question = {
             id,
-            source: "MusicBrainz · release group",
-            sourceUrl: "https://musicbrainz.org/release-group/" + id,
+            source: releaseSource,
+            sourceUrl: id.startsWith("Q") ? "https://www.wikidata.org/wiki/" + id : "https://musicbrainz.org/release-group/" + id,
             game: "Music IQ" as const,
             explanation: artist + " released “" + title + "” in " + year + ".",
         };
-        const variant = Math.floor(random() * 4);
+        const variant = difficulty === "Easy" ? Math.floor(random()*2) : Math.floor(random()*4);
 
         if (variant === 0) {
             return {
@@ -53,7 +67,7 @@ export function releaseQuestions(random: () => number): Question[] {
             };
         }
         if (variant === 1) {
-            const years = shuffled([-3, -2, -1, 1, 2, 3].filter((delta) => year + delta <= 2026), random);
+            const years = shuffled((difficulty === "Easy" ? [-8,-5,-3,3,5,8] : [-3,-2,-1,1,2,3]).filter((delta) => year + delta <= 2026), random);
             return {
                 ...question,
                 category: "Release year",
@@ -63,7 +77,7 @@ export function releaseQuestions(random: () => number): Question[] {
                 hint: year % 2 ? "It was an odd year." : "It was an even year.",
             };
         }
-        const later = alternatives.filter(([, , date]) => date > year);
+        const later = alternatives.filter(([, , date]) => date > year).filter((entry,i,all)=>all.findIndex(other=>normalize(other[1])===normalize(entry[1]))===i);
         if (variant === 2 && later.length >= 3) {
             return {
                 ...question,
@@ -78,7 +92,7 @@ export function releaseQuestions(random: () => number): Question[] {
             ...question,
             category: "Discography",
             prompt: "Which title belongs to " + artist + "’s " + year + " catalogue?",
-            choices: shuffled([title, ...alternatives.slice(0, 3).map(([, name]) => name)], random),
+            choices: shuffled([title, ...alternatives.filter((entry,i,all)=>all.findIndex(other=>normalize(other[1])===normalize(entry[1]))===i).slice(0, 3).map(([, name]) => name)], random),
             answer: title,
             hint: "The title begins with " + title[0] + ".",
         };

@@ -86,10 +86,11 @@ export function ArcadePage() {
         <div ref={room} className="arcade">
             <div className="room-content">
                 <header className="room-heading">
-                    <h1>Arcade</h1>
+                    <div><span className="arc-kicker">RESONANCE / PLAY ROOM</span><h1>Arcade<span className="arc-dot">.</span></h1>
+                        {!match && !board && <p>Turn music knowledge into a game night.</p>}</div>
                     <div className="arc-actions">
                         {!active && window.location.pathname !== "/standalone.html" && (
-                            <a href="/standalone.html" target="_blank" rel="noreferrer">Open standalone ↗</a>
+                            <a href="/standalone.html" target="_blank" rel="noreferrer">Open standalone <span aria-hidden="true">→</span></a>
                         )}
                         {!active && (
                             <button onClick={() => showBoard(!board)}>

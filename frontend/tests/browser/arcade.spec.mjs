@@ -120,3 +120,46 @@ test("cooperative play pools points and supports host adjudication", async ({ pa
     await button("Finish game").click();
     await expect(page.getByRole("heading", { name: "Target reached" })).toBeVisible();
 });
+
+test("Chart Wars uses a dated real source and supports imported snapshots", async ({page}) => {
+    await page.goto("/arcade");
+    const button=(name)=>page.getByRole("button",{name,exact:true});
+    await button("Chart Wars").click();
+    await expect(page.getByText(/ListenBrainz public community listens/)).toBeVisible();
+    await page.getByLabel("Chart source").selectOption("Historical positions");
+    await expect(page.getByText(/dated Billboard Hot 100 observations/)).toBeVisible();
+    await page.getByLabel("Player 1 name").fill("Mina");
+    await page.getByLabel("Rounds",{exact:true}).selectOption("1");
+    await button("Start game").click();
+    await button("Show question").click();
+    await button("Pass").click();
+    await expect(page.getByRole("link",{name:/Billboard Hot 100/})).toBeVisible();
+    await button("Finish game").click();
+    await button("Play again").click();
+    await page.getByLabel("Chart source").selectOption("Imported snapshot");
+    const pack={id:"verified-fixture",name:"Authorized fixture chart",metric:"plays",from:"2026-01-01",to:"2026-01-07",retrieved:"2026-01-08",sourceUrl:"https://example.com/data",rows:Array.from({length:5},(_,i)=>({id:String(i),title:"Track "+i,artist:"Artist "+i,value:1000*(i+1)}))};
+    await page.getByLabel("Chart snapshot").setInputFiles({name:"fixture.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(pack))});
+    await expect(page.getByText(/Authorized fixture chart · 5 observations/)).toBeVisible();
+    await button("Start game").click();
+    await button("Show question").click();
+    await button("Pass").click();
+    await expect(page.getByRole("link",{name:/Authorized fixture chart/})).toBeVisible();
+});
+
+test("Party Mix can be trivia-only and stays usable on mobile", async ({page})=>{
+    await page.setViewportSize({width:390,height:844});
+    await page.goto("/arcade");
+    const button=(name)=>page.getByRole("button",{name,exact:true});
+    await button("Party Mix").click();
+    const mix=page.locator(".arc-pool-config").filter({hasText:"Mix your rounds"});
+    await mix.getByRole("button",{name:"Name That Tune",exact:true}).click();
+    await expect(page.getByRole("region",{name:"Clip library"})).toHaveCount(0);
+    await page.getByLabel("Music collection").selectOption("Afrobeats & Afropop");
+    await page.getByLabel("From year").fill("2010");
+    await page.getByLabel("Through year").fill("2026");
+    await page.getByLabel("Player 1 name").fill("Mina");
+    await page.getByLabel("Rounds",{exact:true}).selectOption("1");
+    await button("Start game").click();
+    await expect(button("Show question")).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});

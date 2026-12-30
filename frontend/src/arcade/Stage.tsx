@@ -104,7 +104,7 @@ function Ready({ match, send }: RoundProps) {
     );
 }
 
-function Live({ match, send }: RoundProps) {
+function Live({ match, send, replay }: RoundProps & { replay?: () => void }) {
     const { active, settings } = match;
     const question = match.deck[match.index];
     const host = settings.method === "Host" && !isAuction(match) && settings.mode !== "Solo";
@@ -140,6 +140,7 @@ function Live({ match, send }: RoundProps) {
                 <p role="status">Last answer · {previous.question.answer} · +{previous.attempts[0].points}</p>
             )}
             <h2>{question.prompt}</h2>
+            {question.game==="Chart Wars" && <div className="arc-chart-context">{question.source}</div>}
             <p aria-live="polite">
                 {active ? `${active.name} to answer` : host ? "Who’s answering?"
                     : match.attempts.length ? "Steal the round" : "Buzz in to answer"}
@@ -173,6 +174,7 @@ function Live({ match, send }: RoundProps) {
                 {match.hinted
                     ? <span>Hint · {question.hint}</span>
                     : <button onClick={() => send({ type: "hint" })}>Hint −50 pts</button>}
+                {match.hinted && replay && <button onClick={replay}>Hear a longer hint</button>}
                 <button onClick={() => active
                     ? answer("Passed", false) : send({ type: "skip" })}>
                     {active ? "Pass" : "Skip round"}
@@ -199,7 +201,9 @@ export function Stage({ match, update }: StageProps) {
         const recording = match.deck[match.index].recording!;
         setPreparing(true);
         try {
-            await audio.play(recording, clipLength(match), match.settings.seed + match.index);
+            const progressive = ["Name That Tune","Who Sang It"].includes(match.deck[match.index].game);
+            const anchor = progressive ? Math.min(15, Math.max(clipLength(match), clipLength(match)*2)) : undefined;
+            await audio.play(recording, clipLength(match), match.settings.seed + match.index, anchor);
             if (request.current !== token) return;
             const live = { ...next, started: performance.now() };
             current.current = live;
@@ -241,7 +245,9 @@ export function Stage({ match, update }: StageProps) {
                     {settings.format !== "Classic" && " · " + settings.format}
                     {" · "}{question.game}{question.game !== question.category && " · " + question.category}
                 </span>
-                {phase === "live" && <Live match={match} send={send} />}
+                {phase === "live" && <Live match={match} send={send} replay={question.recording && ["Name That Tune","Who Sang It"].includes(question.game) ?
+                    ()=>{const seconds=Math.min(15,clipLength(match)*2,question.recording!.duration??15);
+                        void audio.play(question.recording!,seconds,settings.seed+index,seconds).catch(()=>report("The longer hint could not play."));} : undefined} />}
                 {error && <p role="alert">{error}</p>}
                 {preparing && <p role="status">Preparing clip…</p>}
                 {error && phase === "ready" && match.deck.length > settings.rounds && (

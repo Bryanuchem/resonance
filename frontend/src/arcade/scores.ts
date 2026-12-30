@@ -76,6 +76,7 @@ export function summarize(match: Match): Session {
 }
 
 function sameRules(first: Settings, second: Settings) {
+    if (first.poolKey !== second.poolKey) return false;
     if (first.game !== second.game || first.mode !== second.mode || first.format !== second.format) {
         return false;
     }
@@ -103,7 +104,7 @@ export function leaderboard(sessions: Session[], settings: Settings) {
         let games = 0;
         let fastest = Infinity;
         const categories = new Map<string, number>();
-        const opponents = new Map<string, { wins: number; losses: number }>();
+        const opponents = new Map<string, { name: string; wins: number; losses: number }>();
         for (const session of matches) {
             const result = session.results.find((entry) => entry.id === player.id);
             if (!result) continue;
@@ -120,10 +121,11 @@ export function leaderboard(sessions: Session[], settings: Settings) {
             }
             for (const other of session.results) {
                 if (other.sideId === result.sideId) continue;
-                const record = opponents.get(other.name) ?? { wins: 0, losses: 0 };
+                const record = opponents.get(other.id) ?? { name: other.name, wins: 0, losses: 0 };
+                record.name = other.name;
                 if (result.win) record.wins++;
                 if (other.win) record.losses++;
-                opponents.set(other.name, record);
+                opponents.set(other.id, record);
             }
         }
         const best = [...categories.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];

@@ -52,7 +52,10 @@ export function applyNotes(pool: Recording[], text: string) {
     if (!Array.isArray(list)) throw new Error("Choose a JSON list of local track notes.");
     const byFile = new Map<string, string>();
     for (const track of pool) {
-        if (track.file) byFile.set(track.file.name, track.id);
+        if (track.file) {
+            const name=track.file.webkitRelativePath || track.file.name;
+            byFile.set(name, byFile.has(name) ? "" : track.id);
+        }
     }
     const notes = new Map<string, Record<string, unknown>>();
     for (const row of list) {
