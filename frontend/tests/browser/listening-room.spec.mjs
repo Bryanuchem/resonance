@@ -147,6 +147,54 @@ test("demo transport works in fullscreen without sending any Spotify commands", 
     expect(commands).toEqual([]);
 });
 
+test("fullscreen waits for native exit before releasing the modal", async ({ page }) => {
+    await page.addInitScript(() => {
+        const exitFullscreen = document.exitFullscreen.bind(document);
+        document.exitFullscreen = async () => {
+            document.documentElement.dataset.exitRequested = "true";
+            await new Promise((resolve) => {
+                window.releaseFullscreenExit = resolve;
+            });
+            return exitFullscreen();
+        };
+    });
+    await installPlaybackFixture(page, false);
+    await page.goto("/");
+    const trigger = page.getByRole("button", { name: "Fullscreen cover" });
+    const dialog = page.getByRole("dialog");
+    await trigger.click();
+    await expect(dialog).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement?.className))
+        .toBe("cover-stage");
+    await page.keyboard.press("f");
+    await expect(page.locator("html")).toHaveAttribute("data-exit-requested", "true");
+    // A slow native transition must not hide the modal ahead of the browser.
+    await expect(dialog).toBeVisible();
+    await page.evaluate(() => window.releaseFullscreenExit());
+    await expect(dialog).toBeHidden();
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+    await expect(trigger).toBeFocused();
+    await page.getByRole("button", { name: "Music, queue & devices" }).click();
+    await expect(page.getByRole("button", { name: "Hide music drawer" })).toBeVisible();
+});
+
+test("fullscreen fallback remains dismissible when native fullscreen is denied", async ({ page }) => {
+    await page.addInitScript(() => {
+        Element.prototype.requestFullscreen = () => Promise.reject(new Error("Denied"));
+    });
+    await installPlaybackFixture(page, false);
+    await page.goto("/");
+    const trigger = page.getByRole("button", { name: "Fullscreen cover" });
+    await trigger.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await page.getByRole("button", { name: "Music, queue & devices" }).click();
+    await expect(page.getByRole("button", { name: "Hide music drawer" })).toBeVisible();
+});
+
 test("a late Spotify response cannot reset a demo or leave an old error", async ({ page }) => {
     await installPlaybackFixture(page);
     let complete;

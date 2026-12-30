@@ -33,6 +33,8 @@ export function FullscreenCover({
     const dialog = useRef<HTMLDialogElement>(null);
     const stage = useRef<HTMLDivElement>(null);
     const enteredFullscreen = useRef(false);
+    const fullscreenRequest = useRef<Promise<void> | null>(null);
+    const closing = useRef(false);
     const hideControlsTimer = useRef<number | undefined>(undefined);
     const [open, setOpen] = useState(false);
     const [showControls, setShowControls] = useState(false);
@@ -43,7 +45,7 @@ export function FullscreenCover({
                 enteredFullscreen.current = true;
             } else if (enteredFullscreen.current) {
                 enteredFullscreen.current = false;
-                dialog.current?.close();
+                if (!closing.current) dialog.current?.close();
             }
         }
 
@@ -67,21 +69,39 @@ export function FullscreenCover({
             return;
         }
 
+        closing.current = false;
+        enteredFullscreen.current = false;
         setOpen(true);
         coverDialog.showModal();
-        if (typeof coverStage.requestFullscreen === "function") {
-            void coverStage.requestFullscreen().catch(() => {
+        fullscreenRequest.current = typeof coverStage.requestFullscreen === "function"
+            ? coverStage.requestFullscreen().catch(() => {
                 // The dialog fills the browser viewport when native fullscreen is unavailable.
-            });
-        }
+            })
+            : null;
     }
 
-    function hideCover() {
-        if (document.fullscreenElement === stage.current) {
-            void document.exitFullscreen().catch(() => {});
-        }
+    async function hideCover() {
+        const coverDialog = dialog.current;
+        const coverStage = stage.current;
+        if (!coverDialog?.open || closing.current) return;
 
-        dialog.current?.close();
+        closing.current = true;
+        try {
+            // A close can arrive while native fullscreen is still being requested.
+            // Keep the modal mounted until native fullscreen has actually exited:
+            // removing it earlier can leave the browser's top layer intercepting clicks.
+            await fullscreenRequest.current;
+            if (coverStage && document.fullscreenElement === coverStage) {
+                await document.exitFullscreen();
+            }
+            if (coverDialog.open) coverDialog.close();
+        } catch {
+            // If the browser refuses to exit, leave the visible controls available
+            // for another attempt or the browser's own fullscreen exit action.
+            if (document.fullscreenElement !== coverStage && coverDialog.open) coverDialog.close();
+        } finally {
+            closing.current = false;
+        }
     }
 
     return (
@@ -100,7 +120,13 @@ export function FullscreenCover({
                 className="cover-dialog"
                 ref={dialog}
                 aria-label={`Album cover for ${album}`}
+                onCancel={(event) => {
+                    event.preventDefault();
+                    void hideCover();
+                }}
                 onClose={() => {
+                    enteredFullscreen.current = false;
+                    fullscreenRequest.current = null;
                     window.clearTimeout(hideControlsTimer.current);
                     setShowControls(false);
                     setOpen(false);
